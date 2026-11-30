@@ -1,0 +1,19 @@
+# Fins de ligne normalisées en LF dans le dépôt
+* text=auto
+
+# Fichiers lus sous Linux : toujours LF, même sous Windows
+*.sh   text eol=lf
+*.yaml text eol=lf
+*.yml  text eol=lf
+*.tpl  text eol=lf
+*.md   text eol=lf
+mvnw   text eol=lf
+
+# Scripts Windows du code amont (src/) : CRLF
+*.cmd  text eol=crlf
+
+# Binaires : aucune conversion
+*.png  binary
+*.jpg  binary
+*.tgz  binary
+*.jar  binary

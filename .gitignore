@@ -1,0 +1,22 @@
+# Secrets et clés : jamais dans le dépôt
+.env
+.env.*
+*.key
+*.pem
+kubeconfig*
+*.kubeconfig
+
+# Secrets non chiffrés, SAUF les SealedSecrets (chiffrés)
+# Convention : nommer les SealedSecrets *-sealedsecret.yaml (minuscules)
+*secret*.yaml
+*secret*.yml
+!*sealedsecret*.yaml
+!*sealedsecret*.yml
+
+# IDE et système
+.idea/
+.vscode/
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
