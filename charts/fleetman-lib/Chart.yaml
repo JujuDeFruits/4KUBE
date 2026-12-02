@@ -1,0 +1,5 @@
+apiVersion: v2
+name: fleetman-lib
+description: Library chart commune aux composants fleetman (labels, pod durci, Deployment, StatefulSet, Service, ConfigMap, PDB)
+type: library
+version: 0.1.0
