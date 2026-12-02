@@ -8,6 +8,7 @@
 *.tpl  text eol=lf
 *.md   text eol=lf
 mvnw   text eol=lf
+.githooks/* text eol=lf
 
 # Scripts Windows du code amont (src/) : CRLF
 *.cmd  text eol=crlf

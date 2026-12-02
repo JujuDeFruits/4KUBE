@@ -1,0 +1,19 @@
+#!/bin/sh
+# Hook pre-commit : refuse le commit si gitleaks trouve un secret dans les fichiers indexes.
+# Activation (une fois par clone) : git config core.hooksPath .githooks
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit : gitleaks introuvable, installe-le (voir README > Prerequis)." >&2
+  exit 1
+fi
+
+racine=$(git rev-parse --show-toplevel) || exit 1
+
+gitleaks git --pre-commit --staged --redact --no-banner -v \
+  --config "$racine/.gitleaks.toml" "$racine"
+code=$?
+
+if [ "$code" -ne 0 ]; then
+  echo "pre-commit : secret detecte (ou erreur gitleaks), commit annule." >&2
+fi
+exit "$code"

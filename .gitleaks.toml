@@ -1,0 +1,11 @@
+# Config gitleaks du projet 4KUBE (gitleaks 8.30.1)
+# Regles par defaut + une seule exception : les SealedSecrets,
+# dont encryptedData est chiffre mais a une forte entropie.
+title = "4KUBE"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "SealedSecrets chiffres par kubeseal"
+paths = ['''(^|[/\\])[^/\\]*sealedsecret[^/\\]*\.ya?ml$''']

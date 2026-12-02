@@ -10,6 +10,10 @@
 
 ## Prérequis
 
+- **gitleaks 8.30.1** : `winget install --id Gitleaks.Gitleaks --exact --version 8.30.1` (Windows) ou binaire de la release v8.30.1 (Linux/macOS).
+- **Hook anti-secret** (une fois par clone) : `git config core.hooksPath .githooks`
+- **Scan de tout l'historique** : `gitleaks git --log-opts="--all" --redact -v .`
+
 ## Du cluster vide à l'application déployée
 
 ## Modifier l'application
