@@ -1,16 +1,23 @@
 {{/*
-Nom des objets = nom du chart (ex. fleetman-queue).
-Les applications joignent les Services par ce nom exact.
+Nom de l'application = nom du chart (ex. fleetman-queue), pour le label app.kubernetes.io/name.
+*/}}
+{{- define "fleetman-lib.name" -}}
+{{- .Chart.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/*
+Nom des objets : volontairement identique au nom (pas de prefixe de release),
+car les applications joignent les Services par ce nom exact (ex. fleetman-queue).
 */}}
 {{- define "fleetman-lib.fullname" -}}
-{{- .Chart.Name | trunc 63 | trimSuffix "-" -}}
+{{- include "fleetman-lib.name" . -}}
 {{- end -}}
 
 {{/*
 Labels de selector : minimaux et stables (champ immuable apres la 1re installation).
 */}}
 {{- define "fleetman-lib.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "fleetman-lib.fullname" . }}
+app.kubernetes.io/name: {{ include "fleetman-lib.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 

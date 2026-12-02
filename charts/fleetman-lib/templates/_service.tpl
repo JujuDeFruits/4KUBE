@@ -20,6 +20,9 @@ spec:
     {{- include "fleetman-lib.selectorLabels" . | nindent 4 }}
   ports:
     {{- range $name, $port := required "service.ports est obligatoire" $svc.ports }}
+    {{- if not (hasKey ($.Values.containerPorts | default dict) $name) }}
+    {{- fail (printf "service.ports.%s : aucun port '%s' dans containerPorts (targetPort introuvable)" $name $name) }}
+    {{- end }}
     - name: {{ $name }}
       port: {{ $port }}
       targetPort: {{ $name }}
