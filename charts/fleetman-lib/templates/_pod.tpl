@@ -1,5 +1,7 @@
 {{/*
 Pod template commun au Deployment et au StatefulSet.
+Usage : include "fleetman-lib.podTemplate" (list . "Deployment")   (ou "StatefulSet")
+
 Securite conforme au profil "restricted" des Pod Security Standards, non modifiable
 par les values : non-root, seccomp RuntimeDefault, pas d'elevation de privileges,
 toutes les capacites retirees, racine en lecture seule, pas de token d'API.
@@ -14,11 +16,16 @@ Seule exception possible : netBindService: true ajoute NET_BIND_SERVICE
 (la seule capacite admise par le profil restricted).
 */}}
 {{- define "fleetman-lib.podTemplate" -}}
+{{- $kind := index . 1 -}}
+{{- with index . 0 -}}
 {{- $psc := .Values.podSecurityContext | default dict -}}
 {{- $res := .Values.resources | default dict -}}
 {{- $ts := .Values.topologySpread | default dict -}}
 {{- $uid := ternary $psc.runAsUser 10001 (hasKey $psc "runAsUser") -}}
 {{- $gid := ternary $psc.runAsGroup 10001 (hasKey $psc "runAsGroup") -}}
+{{- if and .Values.secretFiles (not $psc.fsGroup) -}}
+{{- fail "secretFiles demande podSecurityContext.fsGroup : sans lui, les fichiers du Secret (0400, proprietaire root) sont illisibles pour un utilisateur non-root" -}}
+{{- end -}}
 metadata:
   labels:
     {{- include "fleetman-lib.labels" . | nindent 4 }}
@@ -42,9 +49,25 @@ spec:
   nodeSelector:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- with .Values.tolerations }}
-  tolerations:
+  {{- with .Values.affinity }}
+  affinity:
     {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- $evict := .Values.evictionTolerationSeconds }}
+  {{- if or .Values.tolerations $evict }}
+  tolerations:
+    {{- with .Values.tolerations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- if $evict }}
+    {{- /* reduit le delai d'eviction (300 s par defaut) quand un noeud tombe */}}
+    {{- range $key := list "node.kubernetes.io/not-ready" "node.kubernetes.io/unreachable" }}
+    - key: {{ $key }}
+      operator: Exists
+      effect: NoExecute
+      tolerationSeconds: {{ int $evict }}
+    {{- end }}
+    {{- end }}
   {{- end }}
   {{- if $ts.enabled }}
   topologySpreadConstraints:
@@ -55,13 +78,20 @@ spec:
       labelSelector:
         matchLabels:
           {{- include "fleetman-lib.selectorLabels" . | nindent 10 }}
+      {{- if eq $kind "Deployment" }}
+      {{- /* pod-template-hash n'existe que sur les pods d'un Deployment */}}
       matchLabelKeys:
         - pod-template-hash
+      {{- end }}
   {{- end }}
   containers:
     - name: {{ include "fleetman-lib.fullname" . }}
       image: {{ include "fleetman-lib.image" . }}
       imagePullPolicy: {{ (.Values.image | default dict).pullPolicy | default "IfNotPresent" }}
+      {{- with .Values.args }}
+      args:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.containerPorts }}
       ports:
         {{- range $name, $port := . }}
@@ -70,11 +100,22 @@ spec:
           protocol: TCP
         {{- end }}
       {{- end }}
-      {{- with .Values.env }}
+      {{- $env := .Values.env | default dict }}
+      {{- if or $env .Values.envFromSecret }}
       env:
-        {{- range $name, $value := . }}
+        {{- range $name, $value := $env }}
         - name: {{ $name }}
           value: {{ $value | quote }}
+        {{- end }}
+        {{- range $name, $ref := .Values.envFromSecret }}
+        {{- if hasKey $env $name }}
+        {{- fail (printf "envFromSecret.%s : deja defini dans env" $name) }}
+        {{- end }}
+        - name: {{ $name }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ required (printf "envFromSecret.%s.secretName est obligatoire" $name) $ref.secretName }}
+              key: {{ required (printf "envFromSecret.%s.key est obligatoire" $name) $ref.key }}
         {{- end }}
       {{- end }}
       securityContext:
@@ -111,6 +152,7 @@ spec:
     {{- . | nindent 4 }}
   {{- end }}
 {{- end -}}
+{{- end -}}
 
 {{/*
 UID/GID : nombre strictement positif (0 = root, refuse par le profil restricted).
@@ -145,18 +187,18 @@ Refuse "/" et les noms reserves par la lib (config, data, secret-*).
 {{- end -}}
 
 {{/*
-Points de montage : dossiers inscriptibles (emptyDir), fichiers de config,
-Secrets en fichiers, et volume persistant du StatefulSet.
+Points de montage : dossiers inscriptibles (emptyDir), dossier de config (ConfigMap,
+sans subPath pour que le contenu suive la ConfigMap), Secrets en fichiers,
+et volume persistant du StatefulSet.
 */}}
 {{- define "fleetman-lib.volumeMounts" -}}
 {{- range $path := .Values.writableDirs }}
 - name: {{ include "fleetman-lib.writableDirName" $path }}
   mountPath: {{ $path }}
 {{- end }}
-{{- range $file, $cfg := .Values.configFiles }}
+{{- if .Values.configFiles }}
 - name: config
-  mountPath: {{ required (printf "configFiles.%s.mountPath est obligatoire" $file) $cfg.mountPath }}
-  subPath: {{ $file }}
+  mountPath: {{ required "configMountPath est obligatoire quand configFiles est rempli" .Values.configMountPath }}
   readOnly: true
 {{- end }}
 {{- range $name, $s := .Values.secretFiles }}
@@ -172,6 +214,7 @@ Secrets en fichiers, et volume persistant du StatefulSet.
 
 {{/*
 Volumes du pod (le volume "data" vient des volumeClaimTemplates du StatefulSet).
+Les Secrets sont references par leur nom : la lib n'en cree jamais.
 */}}
 {{- define "fleetman-lib.volumes" -}}
 {{- range $path := .Values.writableDirs }}
@@ -187,7 +230,7 @@ Volumes du pod (le volume "data" vient des volumeClaimTemplates du StatefulSet).
 - name: secret-{{ $name }}
   secret:
     secretName: {{ required (printf "secretFiles.%s.secretName est obligatoire" $name) $s.secretName }}
-    defaultMode: 256 # 0400 en octal : lecture seule pour le proprietaire
+    defaultMode: 256 # 0400 en octal : lecture seule pour le proprietaire (+ groupe fsGroup)
     {{- with $s.items }}
     items:
       {{- range $key, $path := . }}

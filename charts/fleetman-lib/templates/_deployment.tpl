@@ -20,5 +20,5 @@ spec:
     matchLabels:
       {{- include "fleetman-lib.selectorLabels" . | nindent 6 }}
   template:
-    {{- include "fleetman-lib.podTemplate" . | nindent 4 }}
+    {{- include "fleetman-lib.podTemplate" (list . "Deployment") | nindent 4 }}
 {{- end -}}

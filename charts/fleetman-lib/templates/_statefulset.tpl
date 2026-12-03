@@ -1,5 +1,6 @@
 {{/*
 StatefulSet : base de donnees, avec un volume persistant par pod.
+serviceName pointe vers le Service du chart (service.headless: true -> clusterIP: None).
 Attention : volumeClaimTemplates est immuable, et local-path ne permet pas
 d'agrandir un volume, donc persistence.size doit etre bien choisi des le depart.
 */}}
@@ -22,7 +23,7 @@ spec:
     matchLabels:
       {{- include "fleetman-lib.selectorLabels" . | nindent 6 }}
   template:
-    {{- include "fleetman-lib.podTemplate" . | nindent 4 }}
+    {{- include "fleetman-lib.podTemplate" (list . "StatefulSet") | nindent 4 }}
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -30,7 +31,7 @@ spec:
           {{- include "fleetman-lib.selectorLabels" . | nindent 10 }}
       spec:
         accessModes:
-          - ReadWriteOnce
+          {{- toYaml ($p.accessModes | default (list "ReadWriteOnce")) | nindent 10 }}
         {{- with $p.storageClassName }}
         storageClassName: {{ . }}
         {{- end }}

@@ -1,6 +1,8 @@
 {{/*
-ConfigMap des fichiers de config (rendue seulement si configFiles n'est pas vide).
-Le pod porte l'annotation checksum/config : un changement de config relance les pods.
+ConfigMap generique : une cle par fichier (configFiles: { nom-du-fichier: contenu }).
+Elle est montee sur le dossier configMountPath, sans subPath : un subPath n'est
+jamais mis a jour. Le pod porte l'annotation checksum/config, donc un changement
+de config relance les pods (nginx, par exemple, ne relit pas sa config tout seul).
 */}}
 {{- define "fleetman-lib.configmap" -}}
 {{- if .Values.configFiles -}}
@@ -12,9 +14,9 @@ metadata:
   labels:
     {{- include "fleetman-lib.labels" . | nindent 4 }}
 data:
-  {{- range $file, $cfg := .Values.configFiles }}
+  {{- range $file, $content := .Values.configFiles }}
   {{ $file }}: |
-    {{- required (printf "configFiles.%s.content est obligatoire" $file) $cfg.content | trimSuffix "\n" | nindent 4 }}
+    {{- required (printf "configFiles.%s est vide" $file) $content | trimSuffix "\n" | nindent 4 }}
   {{- end }}
 {{- end -}}
 {{- end -}}
