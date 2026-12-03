@@ -1,0 +1,2 @@
+{{- /* MongoDB : remplacer par statefulset.yaml contenant include "fleetman-lib.statefulset" */}}
+{{ include "fleetman-lib.deployment" . }}

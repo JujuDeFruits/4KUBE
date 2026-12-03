@@ -17,7 +17,8 @@ namespace="${NAMESPACE:-fleetman}"
 contexte="${KUBE_CONTEXT:-}"
 chart_courant=""
 
-trap 'echo "ECHEC sur le chart : ${chart_courant:-aucun (preparation)}" >&2' ERR
+# Message affiche une seule fois (set -E propage aussi le piege dans les $(...))
+trap 'if [ "$BASH_SUBSHELL" -eq 0 ]; then echo "ECHEC sur le chart : ${chart_courant:-aucun (preparation)}" >&2; fi' ERR
 
 # kubectl avec le contexte choisi (ou le contexte courant)
 kube() {

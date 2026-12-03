@@ -1,0 +1,2 @@
+{{- /* A supprimer si aucun autre composant ne joint celui-ci (ex. position-simulator) */}}
+{{ include "fleetman-lib.service" . }}

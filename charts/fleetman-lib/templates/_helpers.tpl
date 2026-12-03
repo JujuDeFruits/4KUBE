@@ -28,17 +28,31 @@ Labels standards, poses sur tous les objets.
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name (.Chart.Version | replace "+" "_") | trunc 63 | trimSuffix "-" }}
 {{ include "fleetman-lib.selectorLabels" . }}
 app.kubernetes.io/version: {{ include "fleetman-lib.imageTag" . | quote }}
-app.kubernetes.io/component: {{ required "component est obligatoire" .Values.component }}
+app.kubernetes.io/component: {{ include "fleetman-lib.filled" (list "component" .Values.component) }}
 app.kubernetes.io/part-of: fleetman
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 
 {{/*
-Tag d'image : obligatoire et jamais "latest".
+Valeur obligatoire et remplie : refuse l'absence et les placeholders du modele
+(<A_REMPLACER>), pour qu'un oubli casse le lint au lieu de partir en production.
+Usage : include "fleetman-lib.filled" (list "image.tag" $valeur)
+*/}}
+{{- define "fleetman-lib.filled" -}}
+{{- $champ := index . 0 -}}
+{{- $v := toString (required (printf "%s est obligatoire" $champ) (index . 1)) -}}
+{{- if or (contains "<" $v) (contains ">" $v) -}}
+{{- fail (printf "%s : remplace le placeholder %s par une vraie valeur" $champ $v) -}}
+{{- end -}}
+{{- $v -}}
+{{- end -}}
+
+{{/*
+Tag d'image : obligatoire, rempli, et jamais "latest".
 */}}
 {{- define "fleetman-lib.imageTag" -}}
 {{- $image := .Values.image | default dict -}}
-{{- $tag := toString (required "image.tag est obligatoire (version figee)" $image.tag) -}}
+{{- $tag := include "fleetman-lib.filled" (list "image.tag (version figee)" $image.tag) -}}
 {{- if eq $tag "latest" -}}
 {{- fail "image.tag : 'latest' est interdit, fige une version" -}}
 {{- end -}}
@@ -50,5 +64,5 @@ Image complete repository:tag.
 */}}
 {{- define "fleetman-lib.image" -}}
 {{- $image := .Values.image | default dict -}}
-{{- printf "%s:%s" (required "image.repository est obligatoire" $image.repository) (include "fleetman-lib.imageTag" .) -}}
+{{- printf "%s:%s" (include "fleetman-lib.filled" (list "image.repository" $image.repository)) (include "fleetman-lib.imageTag" .) -}}
 {{- end -}}

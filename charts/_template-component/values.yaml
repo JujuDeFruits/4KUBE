@@ -1,0 +1,142 @@
+# values.yaml = configuration de PRODUCTION, c'est la reference (pas de values-prod.yaml).
+# Un autre environnement se fait avec values-<env>.yaml, qui ne contient que les ecarts ; on teste en dev, puis on reporte ici.
+#
+# CHECKLIST avant de commiter :
+#   [ ] image.tag fige (jamais latest) et plus aucun <A_REMPLACER>
+#   [ ] resources : requests ET limits, CPU ET memoire, mesures repos compris (kubectl top pods)
+#   [ ] readinessProbe + livenessProbe (+ startupProbe si la JVM demarre lentement)
+#   [ ] SPRING_PROFILES_ACTIVE=production-microservice (local-microservice interdit)
+#   [ ] adresses des autres composants en <service>.fleetman.svc.cluster.local
+#   [ ] aucun secret en clair : envFromSecret / secretFiles referencent un Secret existant
+#   [ ] scripts/lint-all.sh passe (lint, template, dry-run serveur)
+#
+# Securite : la lib impose le profil restricted (non-root, seccomp RuntimeDefault, pas
+# d'elevation, drop ALL, racine en lecture seule, pas de token d'API). Rien a ecrire ici.
+
+# component : role du composant (label app.kubernetes.io/component), ex. queue, database, api, frontend
+component: "<A_REMPLACER>"
+
+image:
+  # image.repository : image Docker, ex. supinfo4kube/position-tracker
+  repository: "<A_REMPLACER>"
+  # image.tag : version figee (1.1.0 pour les images supinfo4kube en amd64), jamais latest
+  tag: "<A_REMPLACER>"
+  # image.pullPolicy : IfNotPresent suffit avec un tag fige
+  pullPolicy: IfNotPresent
+
+# replicaCount : 2 minimum pour la haute dispo (1 seulement pour queue, simulateur et MongoDB, a justifier)
+replicaCount: 2
+
+# containerPorts : ports ecoutes par le conteneur (nom -> port) ; supprimer si le composant n'ecoute rien
+containerPorts:
+  http: 8080
+
+service:
+  # service.ports : ports du Service ClusterIP (meme nom que dans containerPorts)
+  ports:
+    http: 8080
+  # service.headless : true pour un StatefulSet (clusterIP: None)
+  # headless: true
+
+# env : variables d'environnement en clair (NOM -> valeur), jamais de secret ici
+env:
+  SPRING_PROFILES_ACTIVE: production-microservice
+  # SPRING_ACTIVEMQ_BROKER_URL: tcp://fleetman-queue.fleetman.svc.cluster.local:61616
+
+# envFromSecret : variable lue dans un Secret existant (NOM -> secretName + key)
+# envFromSecret:
+#   SPRING_DATA_MONGODB_USERNAME:
+#     secretName: fleetman-mongodb-credentials
+#     key: username
+
+# secretFiles : Secret existant monte en fichiers (0400, lecture seule) ; exige podSecurityContext.fsGroup
+# secretFiles:
+#   mongodb:
+#     secretName: fleetman-mongodb-credentials
+#     mountPath: /etc/secrets/mongodb
+
+# resources : requests ET limits obligatoires ; valeurs de depart, a ajuster sur des mesures reelles
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# readinessProbe : le pod recoit du trafic seulement quand elle reussit (pas d'actuator dans les images)
+readinessProbe:
+  tcpSocket:
+    port: http
+  periodSeconds: 10
+# livenessProbe : le conteneur est redemarre si elle echoue ; ne doit pas dependre d'un autre composant
+livenessProbe:
+  tcpSocket:
+    port: http
+  periodSeconds: 20
+  failureThreshold: 3
+# startupProbe : a activer pour une JVM lente, laisse jusqu'a 2 min avant que liveness prenne le relais
+# startupProbe:
+#   tcpSocket:
+#     port: http
+#   periodSeconds: 5
+#   failureThreshold: 24
+
+# podSecurityContext : UID/GID non nuls (10001 par defaut dans la lib) ; fsGroup exige avec secretFiles
+# podSecurityContext:
+#   runAsUser: 10001
+#   runAsGroup: 10001
+#   fsGroup: 10001
+
+# writableDirs : dossiers inscriptibles (emptyDir), la racine etant en lecture seule
+writableDirs:
+  - /tmp
+
+# netBindService : ajoute NET_BIND_SERVICE (seule capacite admise) ; inutile sur notre cluster kind
+# netBindService: false
+
+# args : remplace la commande (CMD) de l'image, ex. pour nginx -c <fichier>
+# args: ["nginx", "-c", "/etc/nginx/fleetman/nginx.conf", "-g", "daemon off;"]
+
+# configMountPath / configFiles : ConfigMap montee sur un dossier (pas de subPath) + checksum dans le pod
+# configMountPath: /etc/nginx/fleetman
+# configFiles:
+#   nginx.conf: |
+#     ...
+
+# persistence : volume persistant (StatefulSet uniquement), taille non extensible avec local-path
+# persistence:
+#   size: 1Gi
+#   mountPath: /data/db
+#   storageClassName: ""          # vide = classe par defaut (standard, local-path)
+#   accessModes: [ReadWriteOnce]
+
+# strategy : mise a jour d'un Deployment (defaut RollingUpdate maxSurge 1 / maxUnavailable 0 ; Recreate pour la queue)
+# strategy:
+#   type: Recreate
+
+# minReadySeconds : delai avant de considerer un nouveau pod comme disponible
+# minReadySeconds: 0
+
+# nodeSelector : les images supinfo4kube 1.1.0 n'existent qu'en amd64
+nodeSelector:
+  kubernetes.io/arch: amd64
+
+# affinity : regles d'affinite passees telles quelles (rarement utile, topologySpread suffit)
+# affinity: {}
+
+# tolerations : tolerances supplementaires passees telles quelles
+# tolerations: []
+
+# evictionTolerationSeconds : delai avant de relancer le pod ailleurs si son noeud tombe (300 s par defaut dans Kubernetes)
+evictionTolerationSeconds: 30
+
+# topologySpread : repartit les replicas sur des noeuds differents (bloc du cours 9 genere par la lib)
+topologySpread:
+  enabled: true
+  maxSkew: 1
+
+# podDisruptionBudget : garde des pods pendant un drain ; minAvailable OU maxUnavailable, et < replicaCount
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
