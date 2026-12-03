@@ -13,6 +13,10 @@ kubeconfig*
 !*sealedsecret*.yaml
 !*sealedsecret*.yml
 
+# Dependances Helm : reconstruites par helm dependency update (lint-all.sh) et par Argo CD
+charts/*/charts/
+charts/*/Chart.lock
+
 # IDE et système
 .idea/
 .vscode/
