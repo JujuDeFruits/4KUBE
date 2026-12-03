@@ -1,14 +1,24 @@
 {{/*
 Pod template commun au Deployment et au StatefulSet.
-Securite imposee, non modifiable par les values : non-root, seccomp RuntimeDefault,
-pas d'elevation, capacites retirees, racine en lecture seule, pas de token d'API.
-Seule exception possible : addCapabilities (ex. NET_BIND_SERVICE, seule capacite
-admise par le profil restricted).
+Securite conforme au profil "restricted" des Pod Security Standards, non modifiable
+par les values : non-root, seccomp RuntimeDefault, pas d'elevation de privileges,
+toutes les capacites retirees, racine en lecture seule, pas de token d'API.
+
+Pourquoi un runAsUser explicite : les images supinfo4kube n'ont pas d'instruction
+USER, elles tournent donc en root (UID 0). Avec runAsNonRoot: true et sans runAsUser,
+le kubelet refuse de demarrer le conteneur (CreateContainerConfigError :
+"container has runAsNonRoot and image will run as root"). D'ou un UID/GID numerique
+non nul, 10001 par defaut, surchargeable par podSecurityContext.runAsUser/runAsGroup.
+
+Seule exception possible : netBindService: true ajoute NET_BIND_SERVICE
+(la seule capacite admise par le profil restricted).
 */}}
 {{- define "fleetman-lib.podTemplate" -}}
 {{- $psc := .Values.podSecurityContext | default dict -}}
 {{- $res := .Values.resources | default dict -}}
 {{- $ts := .Values.topologySpread | default dict -}}
+{{- $uid := ternary $psc.runAsUser 10001 (hasKey $psc "runAsUser") -}}
+{{- $gid := ternary $psc.runAsGroup 10001 (hasKey $psc "runAsGroup") -}}
 metadata:
   labels:
     {{- include "fleetman-lib.labels" . | nindent 4 }}
@@ -21,10 +31,8 @@ spec:
   enableServiceLinks: false
   securityContext:
     runAsNonRoot: true
-    runAsUser: {{ required "podSecurityContext.runAsUser est obligatoire" $psc.runAsUser }}
-    {{- with $psc.runAsGroup }}
-    runAsGroup: {{ . }}
-    {{- end }}
+    runAsUser: {{ include "fleetman-lib.checkId" (list "runAsUser" $uid) }}
+    runAsGroup: {{ include "fleetman-lib.checkId" (list "runAsGroup" $gid) }}
     {{- with $psc.fsGroup }}
     fsGroup: {{ . }}
     {{- end }}
@@ -75,9 +83,9 @@ spec:
         capabilities:
           drop:
             - ALL
-          {{- with .Values.addCapabilities }}
+          {{- if .Values.netBindService }}
           add:
-            {{- toYaml . | nindent 12 }}
+            - NET_BIND_SERVICE
           {{- end }}
       resources:
         requests:
@@ -105,12 +113,44 @@ spec:
 {{- end -}}
 
 {{/*
+UID/GID : nombre strictement positif (0 = root, refuse par le profil restricted).
+Usage : include "fleetman-lib.checkId" (list "runAsUser" $valeur)
+*/}}
+{{- define "fleetman-lib.checkId" -}}
+{{- $champ := index . 0 -}}
+{{- $v := index . 1 -}}
+{{- if not (or (kindIs "int" $v) (kindIs "int64" $v) (kindIs "float64" $v)) -}}
+{{- fail (printf "podSecurityContext.%s doit etre un nombre (UID/GID numerique)" $champ) -}}
+{{- end -}}
+{{- if le (int $v) 0 -}}
+{{- fail (printf "podSecurityContext.%s doit etre > 0 (0 = root)" $champ) -}}
+{{- end -}}
+{{- int $v -}}
+{{- end -}}
+
+{{/*
+Nom de volume derive d'un chemin, valide DNS-1123 et stable :
+/tmp -> tmp, /var/cache/nginx -> var-cache-nginx.
+Refuse "/" et les noms reserves par la lib (config, data, secret-*).
+*/}}
+{{- define "fleetman-lib.writableDirName" -}}
+{{- $name := . | trimPrefix "/" | trimSuffix "/" | lower | replace "/" "-" | replace "_" "-" | replace "." "-" | trunc 63 | trimSuffix "-" -}}
+{{- if not $name -}}
+{{- fail (printf "writableDirs : chemin '%s' invalide" .) -}}
+{{- end -}}
+{{- if or (has $name (list "config" "data")) (hasPrefix "secret-" $name) -}}
+{{- fail (printf "writableDirs : '%s' donne le nom de volume '%s', reserve par la lib" . $name) -}}
+{{- end -}}
+{{- $name -}}
+{{- end -}}
+
+{{/*
 Points de montage : dossiers inscriptibles (emptyDir), fichiers de config,
 Secrets en fichiers, et volume persistant du StatefulSet.
 */}}
 {{- define "fleetman-lib.volumeMounts" -}}
-{{- range $name, $path := .Values.writableDirs }}
-- name: {{ $name }}
+{{- range $path := .Values.writableDirs }}
+- name: {{ include "fleetman-lib.writableDirName" $path }}
   mountPath: {{ $path }}
 {{- end }}
 {{- range $file, $cfg := .Values.configFiles }}
@@ -134,8 +174,8 @@ Secrets en fichiers, et volume persistant du StatefulSet.
 Volumes du pod (le volume "data" vient des volumeClaimTemplates du StatefulSet).
 */}}
 {{- define "fleetman-lib.volumes" -}}
-{{- range $name, $path := .Values.writableDirs }}
-- name: {{ $name }}
+{{- range $path := .Values.writableDirs }}
+- name: {{ include "fleetman-lib.writableDirName" $path }}
   emptyDir: {}
 {{- end }}
 {{- if .Values.configFiles }}
