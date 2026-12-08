@@ -1,0 +1,89 @@
+# fleetman-queue : broker ActiveMQ 5.17.3 (image supinfo4kube/queue).
+# Le position-simulator y publie les positions, le position-tracker les consomme (file positionQueue).
+# Securite : la lib impose le profil restricted (non-root UID 10001, racine en lecture seule, drop ALL...).
+
+# component : label app.kubernetes.io/component
+component: queue
+
+image:
+  # image.repository : image Docker de la queue
+  repository: supinfo4kube/queue
+  # image.tag : version figee amd64 (1.0.1 sur arm64)
+  tag: "1.1.0"
+  # image.pullPolicy : IfNotPresent suffit avec un tag fige
+  pullPolicy: IfNotPresent
+
+# replicaCount : 1 seul broker. 2 replicas = 2 brokers independants (ni reseau de brokers ni stockage partage
+# dans l'image) : le Service repartit les connexions, le simulateur peut publier sur l'un et le tracker
+# consommer sur l'autre, et les positions ne lui arrivent jamais.
+replicaCount: 1
+
+# strategy : Recreate, pour ne jamais avoir 2 brokers en meme temps pendant une mise a jour (meme raison)
+strategy:
+  type: Recreate
+
+# containerPorts : seul OpenWire (61616) est utile. La console web (8161) n'ecoute que sur 127.0.0.1 dans
+# cette image (jetty.xml non modifie) : un Service dessus ne repondrait pas, elle n'est donc pas exposee.
+# Debug : kubectl exec -n fleetman deploy/fleetman-queue -- curl -s -u admin:admin http://localhost:8161/admin/xml/queues.jsp
+containerPorts:
+  openwire: 61616
+
+service:
+  # service.ports : Service ClusterIP fleetman-queue, joint en tcp://fleetman-queue.fleetman.svc.cluster.local:61616
+  ports:
+    openwire: 61616
+
+# env : ACTIVEMQ_OPTS_MEMORY remplace le -Xmx1G code en dur dans bin/env ; le tas suit la limite memoire
+# (JAVA_TOOL_OPTIONS ne suffirait pas : le -Xmx de la ligne de commande l'emporte)
+env:
+  ACTIVEMQ_OPTS_MEMORY: "-Xms64M -XX:MaxRAMPercentage=50"
+
+# resources : 50 % de 768Mi = ~384Mi de tas, le reste pour metaspace, threads et KahaDB ; a ajuster avec kubectl top
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 768Mi
+
+# startupProbe : la JVM et ActiveMQ demarrent lentement, jusqu'a 2 min avant que la liveness prenne le relais
+startupProbe:
+  tcpSocket:
+    port: openwire
+  periodSeconds: 5
+  failureThreshold: 24
+# readinessProbe : le broker recoit des connexions seulement quand OpenWire ecoute
+readinessProbe:
+  tcpSocket:
+    port: openwire
+  periodSeconds: 10
+# livenessProbe : redemarre le conteneur si OpenWire ne repond plus
+livenessProbe:
+  tcpSocket:
+    port: openwire
+  periodSeconds: 20
+  failureThreshold: 3
+
+# writableDirs : data/ (pid, logs, stockage KahaDB des messages) et tmp/ (java.io.tmpdir de Jetty).
+# Sans data/ inscriptible, le broker se croit verrouille par un autre et n'ouvre jamais 61616.
+# Les messages survivent au redemarrage du conteneur (emptyDir), pas a la suppression du pod.
+writableDirs:
+  - /apache-activemq-5.17.3/data
+  - /apache-activemq-5.17.3/tmp
+
+# nodeSelector : les images supinfo4kube 1.1.0 n'existent qu'en amd64
+nodeSelector:
+  kubernetes.io/arch: amd64
+
+# evictionTolerationSeconds : delai avant de relancer le pod ailleurs si son noeud tombe (300 s par defaut)
+evictionTolerationSeconds: 30
+
+# topologySpread : inutile avec 1 replica
+topologySpread:
+  enabled: false
+
+# podDisruptionBudget : desactive. Avec 1 replica, minAvailable: 1 bloquerait tout drain de noeud
+# (refuse par la lib) ; le broker est simplement recree sur un autre noeud.
+podDisruptionBudget:
+  enabled: false
