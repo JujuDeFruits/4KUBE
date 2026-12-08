@@ -1,0 +1,2 @@
+{{- /* Service fleetman-api-gateway : joint par la web-app (proxy nginx /api/) */}}
+{{ include "fleetman-lib.service" . }}
