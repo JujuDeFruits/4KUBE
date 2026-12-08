@@ -1,0 +1,2 @@
+{{- /* Rendu seulement si podDisruptionBudget.enabled: true */}}
+{{ include "fleetman-lib.pdb" . }}

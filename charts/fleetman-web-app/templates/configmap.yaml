@@ -1,0 +1,2 @@
+{{- /* ConfigMap nginx.conf (configFiles), montee sur configMountPath ; checksum/config pose sur le pod par la lib */}}
+{{ include "fleetman-lib.configmap" . }}
