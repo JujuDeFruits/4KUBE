@@ -1,0 +1,101 @@
+# fleetman-position-tracker : consomme positionQueue, stocke chaque position dans MongoDB (image release3,
+# driver mongodb-driver-sync 4.6.1) et expose /vehicles/ et /history/{nom} a l'api-gateway.
+# Securite : la lib impose le profil restricted (non-root UID 10001, racine en lecture seule, drop ALL...).
+
+# component : label app.kubernetes.io/component
+component: tracker
+
+image:
+  # image.repository : image Docker du tracker
+  repository: supinfo4kube/position-tracker
+  # image.tag : version figee amd64 (1.0.1 sur arm64)
+  tag: "1.1.0"
+  # image.pullPolicy : IfNotPresent suffit avec un tag fige
+  pullPolicy: IfNotPresent
+
+# replicaCount : 2, sans etat local. Les 2 pods consomment la meme file (chaque message traite une seule fois)
+# et lisent/ecrivent la meme base MongoDB.
+replicaCount: 2
+
+# containerPorts : Tomcat embarque (port Spring par defaut)
+containerPorts:
+  http: 8080
+
+service:
+  # service.ports : Service ClusterIP fleetman-position-tracker, joint par l'api-gateway
+  ports:
+    http: 8080
+
+# env : profil Spring de production, adresses de la queue et de MongoDB dans le namespace fleetman
+env:
+  SPRING_PROFILES_ACTIVE: production-microservice
+  SPRING_ACTIVEMQ_BROKER_URL: tcp://fleetman-queue.fleetman.svc.cluster.local:61616
+  SPRING_DATA_MONGODB_HOST: fleetman-mongodb.fleetman.svc.cluster.local
+  SPRING_DATA_MONGODB_PORT: "27017"
+  # base des positions (collection vehiclePosition) ; sans cette ligne, Spring utiliserait "test"
+  SPRING_DATA_MONGODB_DATABASE: fleetman
+  # l'utilisateur cree par MONGO_INITDB_ROOT_USERNAME vit dans la base admin
+  SPRING_DATA_MONGODB_AUTHENTICATION_DATABASE: admin
+
+# envFromSecret : identifiants lus dans le Secret EXISTANT cree par kubectl (jamais par ce chart)
+envFromSecret:
+  SPRING_DATA_MONGODB_USERNAME:
+    secretName: fleetman-mongodb-credentials
+    key: username
+  SPRING_DATA_MONGODB_PASSWORD:
+    secretName: fleetman-mongodb-credentials
+    key: password
+
+# resources : valeurs de depart, a ajuster avec kubectl top
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+# startupProbe : Tomcat ecoute a la fin du demarrage de Spring ; jusqu'a 2 min avant que les autres probes commencent
+startupProbe:
+  tcpSocket:
+    port: http
+  periodSeconds: 5
+  failureThreshold: 24
+# readinessProbe : vraie requete MongoDB (nom de vehicule inexistant -> 200 "[]", rapide quelle que soit la
+# taille de la base). Pas /vehicles/ : il relit tout l'historique de chaque vehicule, de plus en plus lent.
+# Si MongoDB est injoignable, le pod sort du Service au lieu de faire attendre l'api-gateway.
+readinessProbe:
+  httpGet:
+    path: /history/sonde-readiness
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+# livenessProbe : ne depend PAS de MongoDB (sinon une panne de la base redemarrerait les trackers en boucle).
+# Aucun endpoint HTTP sans MongoDB ne repond 2xx (pas d'actuator) : on verifie que Tomcat accepte les connexions.
+livenessProbe:
+  tcpSocket:
+    port: http
+  periodSeconds: 20
+  failureThreshold: 3
+
+# writableDirs : /tmp pour Tomcat (tomcat.8080.*, sinon "Unable to create tempDir")
+writableDirs:
+  - /tmp
+
+# nodeSelector : les images supinfo4kube 1.1.0 n'existent qu'en amd64
+nodeSelector:
+  kubernetes.io/arch: amd64
+
+# evictionTolerationSeconds : delai avant de relancer le pod ailleurs si son noeud tombe (300 s par defaut)
+evictionTolerationSeconds: 30
+
+# topologySpread : les 2 replicas sur 2 noeuds differents
+topologySpread:
+  enabled: true
+  maxSkew: 1
+
+# podDisruptionBudget : garde au moins 1 tracker pendant un drain
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
