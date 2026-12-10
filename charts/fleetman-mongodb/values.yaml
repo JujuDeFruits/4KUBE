@@ -1,0 +1,122 @@
+# fleetman-mongodb : MongoDB 8.0 (image officielle mongo), instance unique, donnees sur un volume persistant.
+# Le position-tracker y ecrit chaque position (base fleetman) via le Service fleetman-mongodb:27017.
+# Securite : la lib impose le profil restricted (non-root, racine en lecture seule, drop ALL...).
+# Prerequis : le Secret fleetman-mongodb-credentials (cles username, password) existe deja dans le namespace,
+# cree par kubectl create secret ; ce chart ne le cree jamais.
+
+# component : label app.kubernetes.io/component
+component: database
+
+image:
+  # image.repository : image officielle Docker Hub (library/mongo)
+  repository: mongo
+  # image.tag : branche 8.0 (fin de support 31/10/2029), dernier patch publie, amd64 + arm64.
+  # Exige AVX (x86-64) ou ARMv8.2-A (arm64) sur le noeud.
+  tag: "8.0.40"
+  # image.pullPolicy : IfNotPresent suffit avec un tag fige
+  pullPolicy: IfNotPresent
+
+# replicaCount : 1. Deux pods = deux bases independantes sur deux volumes (pas de replica set configure).
+replicaCount: 1
+
+# containerPorts : port MongoDB par defaut
+containerPorts:
+  mongodb: 27017
+
+service:
+  # service.ports : Service ClusterIP fleetman-mongodb, joint en fleetman-mongodb.fleetman.svc.cluster.local:27017.
+  # Pas de headless : 1 seule instance, aucun besoin de DNS par pod ; l'IP du Service reste stable au redemarrage.
+  ports:
+    mongodb: 27017
+
+# args : remplace CMD (l'ENTRYPOINT docker-entrypoint.sh est conserve). Cache WiredTiger limite a 256 Mo
+# pour rester sous resources.limits.memory (par defaut il vise ~50 % de la RAM du noeud).
+args:
+  - mongod
+  - --wiredTigerCacheSizeGB
+  - "0.25"
+
+# env : HOME de l'image = /data/db ; mongosh (probes) y ecrirait .mongodb/ (logs, historique). /tmp a la place.
+env:
+  HOME: /tmp
+
+# envFromSecret : utilisateur root cree au 1er demarrage (/data/db vide) dans la base admin.
+# Changer le mot de passe ensuite n'a aucun effet sans supprimer le PVC (ou le changer dans MongoDB).
+envFromSecret:
+  MONGO_INITDB_ROOT_USERNAME:
+    secretName: fleetman-mongodb-credentials
+    key: username
+  MONGO_INITDB_ROOT_PASSWORD:
+    secretName: fleetman-mongodb-credentials
+    key: password
+
+# podSecurityContext : utilisateur mongodb de l'image (UID/GID 999, cf. Dockerfile docker-library/mongo 8.0).
+# fsGroup : rend /data/db inscriptible par le GID 999 (l'entrypoint ne fait pas de chown en non-root).
+podSecurityContext:
+  runAsUser: 999
+  runAsGroup: 999
+  fsGroup: 999
+
+# writableDirs : /tmp (fichiers temporaires de l'entrypoint, socket mongod) et /data/configdb (VOLUME de l'image)
+writableDirs:
+  - /tmp
+  - /data/configdb
+
+# persistence : volumeClaimTemplates "data" -> PVC data-fleetman-mongodb-0, conserve si le pod est supprime.
+# Taille non extensible avec local-path : a choisir des le depart (champ immuable du StatefulSet).
+persistence:
+  size: 2Gi
+  mountPath: /data/db
+  # storageClassName : vide = classe par defaut du cluster
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce
+
+# resources : 256 Mo de cache WiredTiger + connexions + mongosh des probes ; a ajuster avec kubectl top
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+# Probes : "ping" ne demande pas d'authentification (aucun mot de passe dans la commande).
+# timeoutSeconds 10 : mongosh est un process Node, lent a demarrer.
+# startupProbe : jusqu'a 5 min (1er demarrage : init + creation de l'utilisateur root)
+startupProbe:
+  exec:
+    command: ["mongosh", "--quiet", "--norc", "--eval", "db.adminCommand('ping')"]
+  periodSeconds: 10
+  timeoutSeconds: 10
+  failureThreshold: 30
+# readinessProbe : le pod recoit des connexions seulement si mongod repond
+readinessProbe:
+  exec:
+    command: ["mongosh", "--quiet", "--norc", "--eval", "db.adminCommand('ping')"]
+  periodSeconds: 10
+  timeoutSeconds: 10
+  failureThreshold: 3
+# livenessProbe : redemarre le conteneur si mongod ne repond plus pendant 1 min
+livenessProbe:
+  exec:
+    command: ["mongosh", "--quiet", "--norc", "--eval", "db.adminCommand('ping')"]
+  periodSeconds: 20
+  timeoutSeconds: 10
+  failureThreshold: 3
+
+# nodeSelector : vide sur notre cluster 100 % amd64. A remplir seulement sur un cluster mixte amd64/arm64
+# (cf. sujet), avec l'architecture du tag choisi ; controle : kubectl get nodes -L kubernetes.io/arch
+nodeSelector: {}
+
+# evictionTolerationSeconds : delai d'eviction si le noeud tombe (300 s par defaut). Avec local-path le
+# volume reste sur ce noeud : le pod recree reste Pending jusqu'a son retour.
+evictionTolerationSeconds: 30
+
+# topologySpread : inutile avec 1 replica
+topologySpread:
+  enabled: false
+
+# podDisruptionBudget : desactive. Avec 1 replica, minAvailable: 1 bloquerait tout drain de noeud (refuse par la lib).
+podDisruptionBudget:
+  enabled: false
