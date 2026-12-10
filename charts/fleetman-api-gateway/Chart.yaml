@@ -3,6 +3,7 @@ name: fleetman-api-gateway
 description: API REST appelee par la web-app (/api/), relaie les requetes vers le position-tracker
 type: application
 version: 0.1.0
+appVersion: "1.1.0"   # = image.tag de values.yaml (changer les deux ensemble)
 dependencies:
   - name: fleetman-lib
     version: 0.1.0

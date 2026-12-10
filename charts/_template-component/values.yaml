@@ -118,9 +118,9 @@ writableDirs:
 # minReadySeconds : delai avant de considerer un nouveau pod comme disponible
 # minReadySeconds: 0
 
-# nodeSelector : les images supinfo4kube 1.1.0 n'existent qu'en amd64
-nodeSelector:
-  kubernetes.io/arch: amd64
+# nodeSelector : vide sur notre cluster 100 % amd64. A remplir seulement sur un cluster mixte amd64/arm64
+# (cf. sujet), avec l'architecture du tag choisi ; controle : kubectl get nodes -L kubernetes.io/arch
+nodeSelector: {}
 
 # affinity : regles d'affinite passees telles quelles (rarement utile, topologySpread suffit)
 # affinity: {}

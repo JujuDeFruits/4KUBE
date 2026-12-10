@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Verifie tous les charts composants de charts/ (sauf la library et les dossiers _*) :
+#   0. appVersion (Chart.yaml) = image.tag (values.yaml)
 #   1. helm dependency update
 #   2. helm lint --strict
 #   3. helm template
@@ -30,6 +31,21 @@ lancer() {
   local sortie
   if ! sortie="$("$@" 2>&1)"; then
     echo "$sortie" >&2
+    return 1
+  fi
+}
+
+# appVersion (Chart.yaml) doit valoir image.tag (values.yaml) : on change les deux ensemble
+verifier_version() {
+  local dir="$1" app tag
+  app="$(sed -n 's/^appVersion:[[:space:]]*//p' "$dir/Chart.yaml" | sed 's/#.*//' | tr -d "\"' \r")"
+  tag="$(sed -n 's/^[[:space:]][[:space:]]*tag:[[:space:]]*//p' "$dir/values.yaml" | head -n 1 | sed 's/#.*//' | tr -d "\"' \r")"
+  if [ -z "$app" ]; then
+    echo "appVersion absent de Chart.yaml (doit valoir image.tag = ${tag:-?})" >&2
+    return 1
+  fi
+  if [ "$app" != "$tag" ]; then
+    echo "appVersion ($app) different de image.tag ($tag) : changer les deux ensemble" >&2
     return 1
   fi
 }
@@ -73,6 +89,8 @@ for dir in "$charts_dir"/*/; do
 
   chart_courant="$nom"
   echo "== $nom"
+  echo "   0/4 appVersion = image.tag"
+  verifier_version "$dir"
   echo "   1/4 helm dependency update"
   lancer helm dependency update "$dir"
   echo "   2/4 helm lint --strict"

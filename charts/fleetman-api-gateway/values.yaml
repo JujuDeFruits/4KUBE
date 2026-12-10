@@ -71,9 +71,9 @@ livenessProbe:
 writableDirs:
   - /tmp
 
-# nodeSelector : les images supinfo4kube 1.1.0 n'existent qu'en amd64
-nodeSelector:
-  kubernetes.io/arch: amd64
+# nodeSelector : vide sur notre cluster 100 % amd64. A remplir seulement sur un cluster mixte amd64/arm64
+# (cf. sujet), avec l'architecture du tag choisi ; controle : kubectl get nodes -L kubernetes.io/arch
+nodeSelector: {}
 
 # evictionTolerationSeconds : delai avant de relancer le pod ailleurs si son noeud tombe (300 s par defaut)
 evictionTolerationSeconds: 30

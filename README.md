@@ -67,7 +67,7 @@ Vérifier tous les charts :
 | gitleaks | 8.30.1 | https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1 |
 | kubeseal | 0.41.2 (contrôleur : chart sealed-secrets 2.22.0) | https://github.com/bitnami-labs/sealed-secrets/releases/tag/v0.41.2 |
 
-- **CPU amd64** : images `supinfo4kube/*:1.1.0`. Sur ARM64 : tags `1.0.1` (web-app : `1.0.0`).
+- **Architecture** : testé sur amd64 (tags 1.1.0). Sur ARM64 : remplacer les tags par 1.0.1 (web-app : 1.0.0) dans les values.yaml.
 - **CPU avec AVX** (exigé par MongoDB) : `docker run --rm alpine:3.24.4 grep -o -w -m1 avx /proc/cpuinfo`
 - **RAM Docker ≥ 8 Go** : `docker info --format '{{.MemTotal}}'` (Windows/WSL2 : `memory=10GB` dans `%UserProfile%\.wslconfig`).
 - **Kubernetes intégré de Docker Desktop désactivé** (il crée son propre cluster kind).
