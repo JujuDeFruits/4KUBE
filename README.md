@@ -4,6 +4,18 @@
 
 ## Architecture
 
+## Composants
+
+Un chart par composant dans `charts/`, namespace `fleetman`, Services ClusterIP uniquement.
+
+| Composant | Rôle | Port | Service |
+|---|---|---|---|
+| queue | Broker ActiveMQ : transporte les positions du simulator au tracker | 61616 | `fleetman-queue:61616` |
+| position-simulator | Publie les positions des véhicules dans la queue | aucun | aucun |
+| position-tracker | Consomme la queue, stocke les positions dans MongoDB, API REST | 8080 | `fleetman-position-tracker:8080` |
+| api-gateway | API REST de la web-app, relaie vers le tracker | 8080 | `fleetman-api-gateway:8080` |
+| web-app | Front Angular (nginx non-root), relaie `/api/` vers l'api-gateway | 8080 | `fleetman-web-app:8080` (cible de la Gateway) |
+
 ## Organisation du dépôt et des charts
 
 ```text
@@ -87,6 +99,11 @@ kubectl get nodes -o wide        # 1 control-plane + 3 workers Ready, v1.37.0
 Recréer : `kind delete cluster --name fleetman`, puis la commande ci-dessus.
 
 ## Modifier l'application
+
+1. Changer `image.tag` dans `charts/fleetman-<composant>/values.yaml`, et `appVersion` dans son `Chart.yaml` (même valeur).
+2. Vérifier : `./scripts/lint-all.sh`
+3. `git commit -am "feat(<composant>): passage en <tag>"` puis `git push`
+4. Argo CD détecte le commit sur `main` et synchronise : les pods sont remplacés (`kubectl rollout status deploy/fleetman-<composant> -n fleetman`).
 
 ## Choix techniques
 

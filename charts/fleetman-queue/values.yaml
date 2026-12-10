@@ -24,7 +24,6 @@ strategy:
 
 # containerPorts : seul OpenWire (61616) est utile. La console web (8161) n'ecoute que sur 127.0.0.1 dans
 # cette image (jetty.xml non modifie) : un Service dessus ne repondrait pas, elle n'est donc pas exposee.
-# Debug : kubectl exec -n fleetman deploy/fleetman-queue -- curl -s -u admin:admin http://localhost:8161/admin/xml/queues.jsp
 containerPorts:
   openwire: 61616
 
