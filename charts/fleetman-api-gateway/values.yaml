@@ -78,10 +78,12 @@ nodeSelector: {}
 # evictionTolerationSeconds : delai avant de relancer le pod ailleurs si son noeud tombe (300 s par defaut)
 evictionTolerationSeconds: 30
 
-# topologySpread : les 2 replicas sur 2 noeuds differents
+# topologySpread : les 2 replicas sur 2 noeuds differents, de preference (ScheduleAnyway) :
+# jamais de pod Pending si un worker tombe ou pendant un rollout (maxSurge 1)
 topologySpread:
   enabled: true
   maxSkew: 1
+  whenUnsatisfiable: ScheduleAnyway
 
 # podDisruptionBudget : garde au moins 1 gateway pendant un drain
 podDisruptionBudget:

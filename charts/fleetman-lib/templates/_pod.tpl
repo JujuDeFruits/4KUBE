@@ -70,10 +70,16 @@ spec:
     {{- end }}
   {{- end }}
   {{- if $ts.enabled }}
+  {{- /* ScheduleAnyway par defaut : repartit au mieux sans jamais laisser un pod Pending
+         (noeud en panne, noeud plein, pod de surge d'un rollout). */}}
+  {{- $when := $ts.whenUnsatisfiable | default "ScheduleAnyway" }}
+  {{- if not (has $when (list "ScheduleAnyway" "DoNotSchedule")) }}
+  {{- fail (printf "topologySpread.whenUnsatisfiable : ScheduleAnyway ou DoNotSchedule, pas '%s'" $when) }}
+  {{- end }}
   topologySpreadConstraints:
     - maxSkew: {{ $ts.maxSkew | default 1 }}
       topologyKey: kubernetes.io/hostname
-      whenUnsatisfiable: DoNotSchedule
+      whenUnsatisfiable: {{ $when }}
       nodeTaintsPolicy: Honor
       labelSelector:
         matchLabels:

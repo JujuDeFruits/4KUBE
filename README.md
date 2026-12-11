@@ -128,4 +128,14 @@ unset MDP
 
 ## Perte d'un nœud worker
 
+| Composant | Réplicas | Si son worker tombe |
+|---|---|---|
+| tracker, api-gateway, web-app | 2, sur 2 nœuds (`topologySpread` ScheduleAnyway) + PDB `minAvailable: 1` | l'autre réplica sert sans interruption ; remplaçant recréé ailleurs |
+| queue, simulator | 1 | recréé ailleurs après la détection + 30 s (`evictionTolerationSeconds`, défaut 300 s) ; messages en mémoire perdus |
+| mongodb | 1 (StatefulSet, PV `local-path`) | **indisponible jusqu'au retour du nœud** : le PV est lié au nœud, et le StatefulSet attend la confirmation de l'arrêt |
+
+- Mesuré (arrêt de worker2) : nœud détecté en 44–65 s, web-app remplacée 30 s plus tard ; MongoDB bloqué en `Terminating` jusqu'au retour du nœud, et toute l'API (`/api/vehicles`, `/api/history`) en erreur pendant ce temps.
+- Pourquoi : stockage par défaut de kind ; un replica set MongoDB (3× la RAM, keyfile, 3 PVC > quota) ou Longhorn (open-iscsi, ~1–2 Go de RAM) est hors budget sur un poste de 8 Go.
+- Tester : `docker stop fleetman-worker2`, observer `kubectl get pods -n fleetman -o wide -w`, puis `docker start fleetman-worker2`. Preuves : [docs/preuves-haute-dispo.md](docs/preuves-haute-dispo.md).
+
 ## Preuves de fonctionnement
