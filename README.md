@@ -126,16 +126,24 @@ unset MDP
 
 ## Choix techniques
 
+## Sécurité
+
+- **Namespace `fleetman` en Pod Security Standards `restricted`** (enforce, warn, audit, version v1.37) : un pod root ou privilégié est refusé.
+- **securityContext imposé par `fleetman-lib`**, non modifiable par les values : UID 10001 non-root, `allowPrivilegeEscalation: false`, `drop: [ALL]`, racine en lecture seule (écriture seulement dans des `emptyDir`), seccomp `RuntimeDefault`, pas de token de ServiceAccount.
+- **NetworkPolicies** (`platform/networkpolicies/`) : `default-deny-all` en Ingress et Egress, plus DNS vers CoreDNS, plus un fichier par composant qui n'ouvre que ses flux (simulator/tracker → queue:61616, tracker → mongodb:27017, api-gateway → tracker:8080, web-app → api-gateway:8080, Gateway → web-app:8080).
+- **Secrets** : seulement des SealedSecrets dans Git, et la clé du contrôleur est hors dépôt (section 2 ci-dessus) ; gitleaks en hook pre-commit.
+- Preuves : [docs/preuves-namespace.md](docs/preuves-namespace.md), [docs/preuves-networkpolicies.md](docs/preuves-networkpolicies.md).
+
 ## Perte d'un nœud worker
 
-| Composant | Réplicas | Si son worker tombe |
+| Composant | Comportement mesuré | Justification |
 |---|---|---|
-| tracker, api-gateway, web-app | 2, sur 2 nœuds (`topologySpread` ScheduleAnyway) + PDB `minAvailable: 1` | l'autre réplica sert sans interruption ; remplaçant recréé ailleurs |
-| queue, simulator | 1 | recréé ailleurs après la détection + 30 s (`evictionTolerationSeconds`, défaut 300 s) ; messages en mémoire perdus |
-| mongodb | 1 (StatefulSet, PV `local-path`) | **indisponible jusqu'au retour du nœud** : le PV est lié au nœud, et le StatefulSet attend la confirmation de l'arrêt |
+| web-app, api-gateway, tracker | `drain` : 1 page et 1 appel API perdus ; panne : erreurs pendant ~50 s, puis service par le réplica restant | 2 réplicas sur 2 nœuds (`topologySpread`), PDB `minAvailable: 1` ; le Service garde le pod mort jusqu'au `NotReady` du nœud |
+| queue, simulator | recréés ailleurs : `drain` en ~15 s, panne en ~1 min 30 ; messages en mémoire perdus | 1 réplica ; tolérances `not-ready`/`unreachable` réduites à 30 s (300 s par défaut) |
+| mongodb | **indisponible jusqu'au retour de son nœud**, toute l'API en erreur | PV `local-path` lié au nœud ; StatefulSet : jamais deux pods sur le même volume |
 
-- Mesuré (arrêt de worker2) : nœud détecté en 44–65 s, web-app remplacée 30 s plus tard ; MongoDB bloqué en `Terminating` jusqu'au retour du nœud, et toute l'API (`/api/vehicles`, `/api/history`) en erreur pendant ce temps.
-- Pourquoi : stockage par défaut de kind ; un replica set MongoDB (3× la RAM, keyfile, 3 PVC > quota) ou Longhorn (open-iscsi, ~1–2 Go de RAM) est hors budget sur un poste de 8 Go.
-- Tester : `docker stop fleetman-worker2`, observer `kubectl get pods -n fleetman -o wide -w`, puis `docker start fleetman-worker2`. Preuves : [docs/preuves-haute-dispo.md](docs/preuves-haute-dispo.md).
+- Stockage : `local-path`, celui de kind, gratuit ; les données survivent mais restent sur leur nœud.
+- Alternatives : replica set MongoDB (3× la RAM, keyfile, 3 PVC au-delà du quota) ou Longhorn (open-iscsi, ~1–2 Go de RAM) : hors budget sur un poste de 8 Go.
+- En production : replica set MongoDB et stockage répliqué. Preuves : [docs/preuves-haute-dispo.md](docs/preuves-haute-dispo.md).
 
 ## Preuves de fonctionnement
