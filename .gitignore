@@ -13,6 +13,13 @@ kubeconfig*
 !*sealedsecret*.yaml
 !*sealedsecret*.yml
 
+# Cle privee du controleur Sealed Secrets : JAMAIS dans le depot (sauvegardee hors du depot).
+# Placees APRES les exceptions ci-dessus, sinon "sealedsecret-key.yaml" serait re-inclus.
+*sealed-secrets-key*
+*sealedsecrets-key*
+*sealedsecret*key*
+*sealed-secrets*backup*
+
 # Dependances Helm : reconstruites par helm dependency update (lint-all.sh) et par Argo CD
 charts/*/charts/
 charts/*/Chart.lock

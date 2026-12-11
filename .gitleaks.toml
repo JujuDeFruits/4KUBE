@@ -1,11 +1,19 @@
 # Config gitleaks du projet 4KUBE (gitleaks 8.30.1)
-# Regles par defaut + une seule exception : les SealedSecrets,
-# dont encryptedData est chiffre mais a une forte entropie.
+# Regles par defaut + une seule exception, ciblee : les valeurs chiffrees par kubeseal
+# (encryptedData, forte entropie) des SealedSecrets de platform/secrets/.
+# Rattachee a la seule regle generic-api-key (une exception globale avec "paths" saute le
+# fichier entier). Conditions cumulees (AND) : bon dossier ET ligne au format kubeseal
+# ("Ag" + base64). Une cle privee, meme nommee *-sealedsecret.yaml, reste detectee.
 title = "4KUBE"
+minVersion = "v8.30.1"
 
 [extend]
 useDefault = true
 
 [[allowlists]]
-description = "SealedSecrets chiffres par kubeseal"
-paths = ['''(^|[/\\])[^/\\]*sealedsecret[^/\\]*\.ya?ml$''']
+description = "SealedSecrets : uniquement les valeurs chiffrees par kubeseal"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|[/\\])platform[/\\]secrets[/\\][^/\\]+-sealedsecret\.ya?ml$''']
+regexTarget = "line"
+regexes = ['''^\s+[A-Za-z0-9_.-]+:\s+Ag[A-Za-z0-9+/=]{100,}\s*$''']

@@ -94,6 +94,7 @@ Vérifier tous les charts :
 kind create cluster --config cluster/kind-config.yaml
 kubectl config current-context   # attendu : kind-fleetman
 kubectl get nodes -o wide        # 1 control-plane + 3 workers Ready, v1.37.0
+kubectl apply -f <CHEMIN_HORS_DEPOT>/sealed-secrets-key.yaml   # clé Sealed Secrets, AVANT Argo CD (voir 2.)
 ```
 
 Recréer : `kind delete cluster --name fleetman`, puis la commande ci-dessus.
@@ -101,7 +102,10 @@ Recréer : `kind delete cluster --name fleetman`, puis la commande ci-dessus.
 ### 2. Secret MongoDB
 
 - Seul le SealedSecret chiffré est versionné (`platform/secrets/mongodb-sealedsecret.yaml`). Le contrôleur Sealed Secrets (chart 2.22.0, `kube-system`) crée le Secret `fleetman-mongodb-credentials`.
-- Scope strict : déchiffrable seulement sous ce nom et dans le namespace `fleetman`. Un nouveau cluster a une nouvelle clé, donc il faut resceller.
+- Scope strict : déchiffrable seulement sous ce nom et dans le namespace `fleetman`.
+- **Clé du contrôleur** : sauvegardée **hors du dépôt** (transmise à part au correcteur, jamais dans Git, bloquée par `.gitignore`) avec `kubectl get secret -n kube-system -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml | grep -vE '^\s+(resourceVersion|uid|creationTimestamp):' > <CHEMIN_HORS_DEPOT>/sealed-secrets-key.yaml`.
+- **Cluster vide** : `kubectl apply` de ce fichier juste après `kind create cluster`, avant Argo CD ; contrôle : `kubeseal --controller-namespace kube-system --fetch-cert | openssl x509 -noout -fingerprint -sha256` identique à l'ancien cluster.
+- **Sans la clé** : resceller (commande ci-dessous) et pousser. Après tout rescellement, refaire la sauvegarde (le contrôleur ajoute aussi une clé tous les 30 jours).
 - Changer le mot de passe : `changeUserPassword` dans MongoDB, resceller, pousser, puis `kubectl rollout restart` de `fleetman-mongodb` et du tracker. `MONGO_INITDB_*` n'est lu que sur un volume vide.
 
 ```bash
