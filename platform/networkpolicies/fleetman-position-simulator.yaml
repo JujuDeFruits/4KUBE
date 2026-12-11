@@ -1,0 +1,26 @@
+# position-simulator : publie dans la queue (61616). Aucune entree (pas de Service).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fleetman-position-simulator
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fleetman-position-simulator
+      app.kubernetes.io/instance: fleetman-position-simulator
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fleetman-queue
+              app.kubernetes.io/instance: fleetman-queue
+      ports:
+        - protocol: TCP
+          port: 61616

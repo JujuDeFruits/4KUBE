@@ -1,0 +1,25 @@
+# Entree de la web-app (8080) depuis les pods de l'implementation Gateway API.
+# EN ATTENTE : namespace (et label des pods proxy) a fournir par la Personne 4.
+# Remplacer <NS_GATEWAY>, puis ajouter ce fichier dans kustomization.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fleetman-web-app-from-gateway
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fleetman-web-app
+      app.kubernetes.io/instance: fleetman-web-app
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: <NS_GATEWAY>
+      ports:
+        - protocol: TCP
+          port: 8080

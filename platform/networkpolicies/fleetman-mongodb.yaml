@@ -1,0 +1,26 @@
+# mongodb : recoit uniquement le position-tracker sur 27017. Aucune sortie (hors DNS).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fleetman-mongodb
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fleetman-mongodb
+      app.kubernetes.io/instance: fleetman-mongodb
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fleetman-position-tracker
+              app.kubernetes.io/instance: fleetman-position-tracker
+      ports:
+        - protocol: TCP
+          port: 27017
+  egress: []

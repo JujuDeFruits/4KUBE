@@ -1,0 +1,31 @@
+# queue (ActiveMQ) : recoit simulator et tracker sur OpenWire 61616. Aucune sortie (hors DNS).
+# Selecteurs = labels de la library chart (fleetman-lib.selectorLabels).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fleetman-queue
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fleetman-queue
+      app.kubernetes.io/instance: fleetman-queue
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fleetman-position-simulator
+              app.kubernetes.io/instance: fleetman-position-simulator
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fleetman-position-tracker
+              app.kubernetes.io/instance: fleetman-position-tracker
+      ports:
+        - protocol: TCP
+          port: 61616
+  egress: []

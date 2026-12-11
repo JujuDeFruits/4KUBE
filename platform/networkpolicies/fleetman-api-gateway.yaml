@@ -1,0 +1,34 @@
+# api-gateway : recoit la web-app sur 8080 ; appelle le position-tracker sur 8080.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fleetman-api-gateway
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fleetman-api-gateway
+      app.kubernetes.io/instance: fleetman-api-gateway
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fleetman-web-app
+              app.kubernetes.io/instance: fleetman-web-app
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fleetman-position-tracker
+              app.kubernetes.io/instance: fleetman-position-tracker
+      ports:
+        - protocol: TCP
+          port: 8080

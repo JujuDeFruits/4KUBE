@@ -1,0 +1,27 @@
+# web-app (nginx) : relaie /api/ vers l'api-gateway sur 8080.
+# L'entree depuis la Gateway API est dans fleetman-web-app-from-gateway.yaml (union des politiques).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fleetman-web-app
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fleetman-web-app
+      app.kubernetes.io/instance: fleetman-web-app
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fleetman-api-gateway
+              app.kubernetes.io/instance: fleetman-api-gateway
+      ports:
+        - protocol: TCP
+          port: 8080

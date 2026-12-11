@@ -5,3 +5,11 @@ kind: Kustomization
 resources:
   - default-deny-all.yaml
   - allow-dns.yaml
+  # Un fichier par composant : son ingress et son egress (labels de fleetman-lib)
+  - fleetman-queue.yaml
+  - fleetman-position-simulator.yaml
+  - fleetman-position-tracker.yaml
+  - fleetman-mongodb.yaml
+  - fleetman-api-gateway.yaml
+  - fleetman-web-app.yaml
+  # - fleetman-web-app-from-gateway.yaml   # en attente du namespace Gateway (Personne 4)
