@@ -98,6 +98,21 @@ kubectl get nodes -o wide        # 1 control-plane + 3 workers Ready, v1.37.0
 
 Recréer : `kind delete cluster --name fleetman`, puis la commande ci-dessus.
 
+### 2. Secret MongoDB
+
+- Seul le SealedSecret chiffré est versionné (`platform/secrets/mongodb-sealedsecret.yaml`). Le contrôleur Sealed Secrets (chart 2.22.0, `kube-system`) crée le Secret `fleetman-mongodb-credentials`.
+- Scope strict : déchiffrable seulement sous ce nom et dans le namespace `fleetman`. Un nouveau cluster a une nouvelle clé, donc il faut resceller.
+- Changer le mot de passe : `changeUserPassword` dans MongoDB, resceller, pousser, puis `kubectl rollout restart` de `fleetman-mongodb` et du tracker. `MONGO_INITDB_*` n'est lu que sur un volume vide.
+
+```bash
+read -rsp "Mot de passe MongoDB : " MDP; echo
+kubectl create secret generic fleetman-mongodb-credentials -n fleetman \
+  --from-literal=username=<UTILISATEUR> --from-literal=password="$MDP" \
+  --dry-run=client -o yaml \
+| kubeseal --controller-namespace kube-system --format yaml > platform/secrets/mongodb-sealedsecret.yaml
+unset MDP
+```
+
 ## Modifier l'application
 
 1. Changer `image.tag` dans `charts/fleetman-<composant>/values.yaml`, et `appVersion` dans son `Chart.yaml` (même valeur).
