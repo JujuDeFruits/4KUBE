@@ -1,0 +1,8 @@
+# kubectl apply -k platform/namespace : le Namespace est cree avant le quota et le LimitRange
+# (avec kubectl apply -f, l'ordre alphabetique appliquerait limitrange.yaml en premier et echouerait).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - resourcequota.yaml
+  - limitrange.yaml

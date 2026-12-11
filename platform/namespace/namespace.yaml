@@ -1,0 +1,15 @@
+# Namespace dedie a l'application, au profil "restricted" des Pod Security Standards.
+# enforce : refuse les pods non conformes ; warn / audit : avertit et journalise (aussi pour les Deployments).
+# -version : figee sur la version du cluster (v1.37) pour que le profil ne change pas a la prochaine mise a jour.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: v1.37
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.37
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.37

@@ -1,0 +1,24 @@
+# Quota du namespace fleetman (valeurs provisoires, a affiner avec kubectl top au prompt 19).
+# Base : requests/limits des values.yaml, 9 pods (840m / 2304Mi demandes, 6,9 CPU / 4480Mi de limites),
+# + 1 pod de plus pendant un rolling update (maxSurge 1) pour tracker, api-gateway et web-app,
+# + environ 25 % de marge.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: fleetman-quota
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  hard:
+    requests.cpu: 1500m
+    requests.memory: 3584Mi
+    limits.cpu: "12"
+    limits.memory: 7Gi
+    pods: "15"
+    persistentvolumeclaims: "2"
+    requests.storage: 5Gi
+    services: "8"
+    # exposition uniquement par la Gateway API : ni NodePort ni LoadBalancer dans le namespace
+    services.nodeports: "0"
+    services.loadbalancers: "0"

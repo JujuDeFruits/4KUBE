@@ -1,0 +1,23 @@
+# Bornes par conteneur dans fleetman (valeurs provisoires, a affiner au prompt 19).
+# defaultRequest / default : appliques a tout conteneur qui n'en declarerait pas (nos charts en declarent
+# toujours, via la lib) ; indispensables avec un ResourceQuota sur requests/limits.
+# max : plafond d'un seul conteneur (le plus gros aujourd'hui : MongoDB, 1 CPU / 1Gi).
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: fleetman-limits
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        cpu: 500m
+        memory: 256Mi
+      max:
+        cpu: "2"
+        memory: 2Gi
