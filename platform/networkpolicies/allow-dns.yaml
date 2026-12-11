@@ -1,0 +1,28 @@
+# Sortie DNS uniquement vers CoreDNS (pods k8s-app=kube-dns de kube-system), UDP et TCP 53.
+# namespaceSelector et podSelector dans le MEME element "to" : ET logique (ces pods, dans ce namespace).
+# kubernetes.io/metadata.name : label pose automatiquement et non modifiable sur chaque namespace.
+# Port 53 = port des pods CoreDNS (la politique s'applique apres la traduction du Service kube-dns).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

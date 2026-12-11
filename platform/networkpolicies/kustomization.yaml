@@ -1,0 +1,7 @@
+# kubectl apply -k platform/networkpolicies (namespace fleetman deja cree par platform/namespace).
+# A decrire en Application Argo CD, apres platform/namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - default-deny-all.yaml
+  - allow-dns.yaml

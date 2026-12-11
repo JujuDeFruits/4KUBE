@@ -1,0 +1,15 @@
+# Isolation par defaut du namespace fleetman : tout est refuse, en entree ET en sortie.
+# podSelector vide = tous les pods du namespace, y compris ceux crees plus tard.
+# Les NetworkPolicies s'additionnent (union) : chaque flux utile est ouvert par une politique dediee.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
