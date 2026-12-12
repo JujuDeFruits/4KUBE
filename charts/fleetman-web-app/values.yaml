@@ -13,8 +13,9 @@ image:
   # image.pullPolicy : IfNotPresent suffit avec un tag fige
   pullPolicy: IfNotPresent
 
-# replicaCount : 2, sans etat (fichiers statiques + proxy)
-replicaCount: 2
+# replicaCount : 3, modification temporaire pour la preuve GitOps (etape 41),
+# restauree a 2 a la fin. Sans etat (fichiers statiques + proxy).
+replicaCount: 3
 
 # containerPorts : 8080 et non 80. En non-root, le port 80 est refuse ; NET_BIND_SERVICE ne marche pas non
 # plus pour un UID non-root (capacite jamais effective). On change donc le port d'ecoute.
