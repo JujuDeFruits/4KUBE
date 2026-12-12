@@ -1,9 +1,5 @@
 # 4KUBE – Déploiement de fleetman sur Kubernetes
 
-## Dépôt distant
-
-## Architecture
-
 ## Composants
 
 Un chart par composant dans `charts/`, namespace `fleetman`, Services ClusterIP uniquement.
@@ -32,17 +28,9 @@ src/                         # code amont k8s-fleetman release2 (référence, no
 .githooks/pre-commit         # hook gitleaks sur les fichiers indexés
 ```
 
-### Library chart fleetman-lib
+### Library chart `fleetman-lib`
 
-Elle factorise :
-
-- labels `app.kubernetes.io/*`, selector stable (`name` + `instance`) ;
-- pod au profil **restricted** imposé : UID 10001, seccomp, `drop ALL`, racine en lecture seule, `writableDirs` en emptyDir ;
-- Deployment, StatefulSet, Service ClusterIP, ConfigMap (montée en dossier + checksum), PDB ;
-- haute dispo : topologySpread (cours 9), tolérances d'éviction 30 s ;
-- garde-fous : tag figé (ni `latest` ni `<A_REMPLACER>`), requests et limits, sondes, PDB inférieur au nombre de réplicas.
-
-Utilisation dans un chart composant :
+Chaque chart composant déclare `fleetman-lib` en dépendance locale :
 
 ```yaml
 # Chart.yaml
@@ -58,6 +46,14 @@ dependencies:
 {{ include "fleetman-lib.service" . }}
 {{ include "fleetman-lib.pdb" . }}
 ```
+
+Le chart factorise :
+
+- les labels `app.kubernetes.io/*` et un selector stable (`name` + `instance`) ;
+- un pod au profil **restricted** imposé : UID 10001, seccomp, `drop ALL`, racine en lecture seule, écritures dans des `emptyDir` ;
+- le Deployment, le StatefulSet, le Service ClusterIP et la ConfigMap (montée en dossier + checksum sur changement), ainsi que le PDB ;
+- la haute dispo : `topologySpread` et tolérances d'éviction 30 s ;
+- des garde-fous : tag figé (ni `latest` ni `<A_REMPLACER>`), requests et limits, sondes, PDB inférieur au nombre de réplicas.
 
 `Chart.lock` et `charts/*.tgz` ne sont pas versionnés : Argo CD lance `helm dependency build`.
 
@@ -79,48 +75,43 @@ Vérifier tous les charts :
 | gitleaks | 8.30.1 | https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1 |
 | kubeseal | 0.41.2 (contrôleur : chart sealed-secrets 2.22.0) | https://github.com/bitnami-labs/sealed-secrets/releases/tag/v0.41.2 |
 
-- **Architecture** : testé sur amd64 (tags 1.1.0). Sur ARM64 : remplacer les tags par 1.0.1 (web-app : 1.0.0) dans les values.yaml.
-- **CPU avec AVX** (exigé par MongoDB) : `docker run --rm alpine:3.24.4 grep -o -w -m1 avx /proc/cpuinfo`
-- **RAM Docker ≥ 8 Go** : `docker info --format '{{.MemTotal}}'` (Windows/WSL2 : `memory=10GB` dans `%UserProfile%\.wslconfig`).
-- **Kubernetes intégré de Docker Desktop désactivé** (il crée son propre cluster kind).
+- **Architecture** : testé sur amd64 (tags 1.1.0). Pour ARM64, remplacez les tags par 1.0.1 (web-app : 1.0.0) dans les `values.yaml`.
+- **AVX** (exigé par MongoDB) : `docker run --rm alpine:3.24.4 grep -o -w -m1 avx /proc/cpuinfo`
+- **RAM Docker ≥ 8 Go** : `docker info --format '{{.MemTotal}}'`. Sur Windows/WSL2, `memory=10GB` dans `%UserProfile%\.wslconfig`.
+- **Le Kubernetes intégré de Docker Desktop doit être désactivé** (il créerait son propre cluster kind).
 - **Hook anti-secret**, une fois par clone : `git config core.hooksPath .githooks`
 - **Scan de tout l'historique** : `gitleaks git --log-opts="--all" --redact -v .`
 
-## Du cluster vide à l'application déployée
+## Déploiement depuis un cluster vide
+
+Six étapes, du cluster vide jusqu'à l'application en ligne. La configuration du cluster (`cluster/kind-config.yaml`, 4 nœuds, image épinglée par son digest) et les manifests Argo CD (`argocd/`) sont déjà dans le dépôt.
 
 ### 1. Créer le cluster
 
 ```bash
 kind create cluster --config cluster/kind-config.yaml
-kubectl config current-context   # attendu : kind-fleetman
-kubectl get nodes -o wide        # 1 control-plane + 3 workers Ready, v1.37.0
-kubectl apply -f <CHEMIN_HORS_DEPOT>/sealed-secrets-key.yaml   # clé Sealed Secrets, AVANT Argo CD (voir 2.)
+kubectl get nodes -o wide   # 1 control-plane + 3 workers Ready (v1.37.0)
 ```
 
-Recréer : `kind delete cluster --name fleetman`, puis la commande ci-dessus.
+Pour repartir de zéro : `kind delete cluster --name fleetman`, puis relancez la commande ci-dessus.
 
-### 2. Secret MongoDB
-
-- Seul le SealedSecret chiffré est versionné (`platform/secrets/mongodb-sealedsecret.yaml`). Le contrôleur Sealed Secrets (chart 2.22.0, `kube-system`) crée le Secret `fleetman-mongodb-credentials`.
-- Scope strict : déchiffrable seulement sous ce nom et dans le namespace `fleetman`.
-- **Clé du contrôleur** : sauvegardée **hors du dépôt** (transmise à part au correcteur, jamais dans Git, bloquée par `.gitignore`) avec `kubectl get secret -n kube-system -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml | grep -vE '^\s+(resourceVersion|uid|creationTimestamp):' > <CHEMIN_HORS_DEPOT>/sealed-secrets-key.yaml`.
-- **Cluster vide** : `kubectl apply` de ce fichier juste après `kind create cluster`, avant Argo CD ; contrôle : `kubeseal --controller-namespace kube-system --fetch-cert | openssl x509 -noout -fingerprint -sha256` identique à l'ancien cluster.
-- **Sans la clé** : resceller (commande ci-dessous) et pousser. Après tout rescellement, refaire la sauvegarde (le contrôleur ajoute aussi une clé tous les 30 jours).
-- Changer le mot de passe : `changeUserPassword` dans MongoDB, resceller, pousser, puis `kubectl rollout restart` de `fleetman-mongodb` et du tracker. `MONGO_INITDB_*` n'est lu que sur un volume vide.
+### 2. Installer Argo CD
 
 ```bash
-read -rsp "Mot de passe MongoDB : " MDP; echo
-kubectl create secret generic fleetman-mongodb-credentials -n fleetman \
-  --from-literal=username=<UTILISATEUR> --from-literal=password="$MDP" \
-  --dry-run=client -o yaml \
-| kubeseal --controller-namespace kube-system --format yaml > platform/secrets/mongodb-sealedsecret.yaml
-unset MDP
+helm repo add argo https://argoproj.github.io/argo-helm && helm repo update argo
+helm install argocd argo/argo-cd --version 10.20.9 -n argocd --create-namespace -f argocd/values.yaml
+kubectl rollout status deploy/argocd-server --timeout=180s -n argocd
+kubectl rollout status statefulset/argocd-application-controller --timeout=180s -n argocd
 ```
+
+Attention : le contrôleur d'application est un StatefulSet, pas un Deployment, d'où la dernière commande.
 
 ### 3. Secret de dépôt Argo CD (repo privé, lecture seule)
 
-- Créer un PAT GitHub **fine-grained** en lecture seule, restreint à ce dépôt : `Settings` → `Developer settings` → `Fine-grained personal access tokens` → `Generate new token`. `Repository access` : *Only select repositories* (celui du dépôt à lire). `Repository permissions` : `Contents` = **Read-only**, `Metadata` = **Read-only** uniquement. *Expiration* courte, puis copier le `github_pat_…`.
-- L'injecter dans Argo CD sans le stocker en clair :
+Argo CD lit le dépôt Git privé grâce à un jeton GitHub en lecture seule :
+
+- Créez un PAT **fine-grained** restreint à ce dépôt : `Settings` → `Developer settings` → `Fine-grained personal access tokens` → `Generate new token`. `Repository access` : *Only select repositories*. `Repository permissions` : `Contents` et `Metadata` en **Read-only**. Expiration courte. Copiez le `github_pat_…`.
+- Injectez-le sans le stocker en clair :
 
 ```bash
 read -rsp "GitHub token : " TOKEN; echo
@@ -132,42 +123,83 @@ kubectl label secret argocd-repo-<NOM> -n argocd argocd.argoproj.io/secret-type=
 unset TOKEN
 ```
 
-- Contrôle : `argocd --core repo list` affiche le dépôt en **`Successful`**.
+Contrôle : `argocd --core repo list` (contexte `kind-fleetman`) affiche le dépôt en **`Successful`**.
+
+### 4. Restaurer la clé du contrôleur Sealed Secrets
+
+Le seul secret chiffré versionné est `platform/secrets/mongodb-sealedsecret.yaml`. Pour qu'Argo CD puisse le déchiffrer, le contrôleur Sealed Secrets (chart 2.22.0, `kube-system`) doit retrouver sa clé. À faire **avant l'étape 5** : dès que la racine déploie le contrôleur, il génère une nouvelle clé et le SealedSecret commité devient indéchiffrable.
+
+- La clé vit **hors du dépôt** (bloquée par `.gitignore`). Pour la sauvegarder :
+
+```bash
+kubectl get secret -n kube-system -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml | grep -vE '^\s+(resourceVersion|uid|creationTimestamp):' > <CHEMIN_HORS_DEPOT>/sealed-secrets-key.yaml
+```
+
+- Pour la restaurer, puis vérifier l'empreinte du certificat :
+
+```bash
+kubectl apply -f <CHEMIN_HORS_DEPOT>/sealed-secrets-key.yaml
+kubeseal --controller-namespace kube-system --fetch-cert | openssl x509 -noout -fingerprint -sha256
+```
+
+- **Sans la clé** : rescelez et poussez (commande ci-dessous). Refaîtes la sauvegarde après le rescellement, car le contrôleur ajoute aussi une clé tous les 30 jours.
+- **Changer le mot de passe** : `changeUserPassword`, rescelez, poussez, puis `kubectl rollout restart` de `fleetman-mongodb` et du tracker. `MONGO_INITDB_*` n'est lu que sur un volume vide.
+
+```bash
+read -rsp "Mot de passe MongoDB : " MDP; echo
+kubectl create secret generic fleetman-mongodb-credentials -n fleetman \
+  --from-literal=username=<UTILISATEUR> --from-literal=password="$MDP" \
+  --dry-run=client -o yaml \
+| kubeseal --controller-namespace kube-system --format yaml > platform/secrets/mongodb-sealedsecret.yaml
+unset MDP
+```
+
+### 5. Déployer l'app-of-apps
+
+```bash
+kubectl apply -f argocd/root.yaml
+```
+
+Le warning `finalizer` non qualifié est bénin. La racine crée les 15 Applications, qui convergent par vagues. Le premier boot est lent : une image comme celle du tracker fait ~160 Mo, et l'application reste `Progressing` quelques minutes avant de passer `Healthy`. Attendez :
+
+```bash
+kubectl -n argocd get applications   # attendu : 15/15 Synced + Healthy
+```
+
+### 6. Accéder à l'application
+
+```bash
+kubectl port-forward -n traefik svc/traefik 58080:80
+```
+
+Ouvrez `http://127.0.0.1:58080/`. La raison du port-forward (et la variante LoadBalancer) est à la section « Accès à l'application ».
 
 ## Modifier l'application
 
-1. Changer `image.tag` dans `charts/fleetman-<composant>/values.yaml`, et `appVersion` dans son `Chart.yaml` (même valeur).
-2. Vérifier : `./scripts/lint-all.sh`
-3. `git commit -am "feat(<composant>): passage en <tag>"` puis `git push`
+1. Changez `image.tag` dans `charts/fleetman-<composant>/values.yaml`, et `appVersion` dans son `Chart.yaml` (même valeur).
+2. Vérifiez : `./scripts/lint-all.sh`
+3. `git commit -am "feat(<composant>): passage en <tag>"` puis `git push`.
 4. Argo CD détecte le commit sur `main` et synchronise : les pods sont remplacés (`kubectl rollout status deploy/fleetman-<composant> -n fleetman`).
 
 ## Accès à l'application
 
-La Gateway (Traefik, namespace `traefik`) est l'unique point d'entrée
-applicatif : elle route `/` vers la web-app et `/api/` vers l'api-gateway.
-Son Service est en `type: NodePort` (les ports d'exposition sont auto-assignés
-par le cluster, plage 30000–32767 — le chart 43.2.0 ignore
-`service.spec.ports[].nodePort`).
+La Gateway (Traefik, namespace `traefik`) est l'unique entrée aplicative : elle route `/` vers la web-app et `/api/` vers l'api-gateway. Son Service est en `type: NodePort` ; le cluster attribue les ports d'exposition tout seul (plage 30000–32767, le chart 43.2.0 ignore `nodePort`).
 
-- Sur un cluster exposé à un LoadBalancer, joindre directement le NodePort.
-- Sur kind sous Docker Desktop (nœuds sur un sous-réseau Docker non routable
-  depuis l'hôte), un port-forward est nécessaire :
+- Avec un LoadBalancer, joignez directement le NodePort du Service.
+- Sur kind sous Docker Desktop, les nœuds sont sur un sous-réseau Docker non routable depuis l'hôte : passez par un port-forward.
 
-```
+```bash
 kubectl port-forward -n traefik svc/traefik 58080:80
 ```
 
-puis ouvrir `http://127.0.0.1:58080/` dans le navigateur.
-Preuve : [docs/preuves-gitops.md](docs/preuves-gitops.md).
-
-## Choix techniques
+Puis ouvrez `http://127.0.0.1:58080/`. Preuve : [docs/preuves-gitops.md](docs/preuves-gitops.md).
 
 ## Sécurité
 
 - **Namespace `fleetman` en Pod Security Standards `restricted`** (enforce, warn, audit, version v1.37) : un pod root ou privilégié est refusé.
 - **securityContext imposé par `fleetman-lib`**, non modifiable par les values : UID 10001 non-root, `allowPrivilegeEscalation: false`, `drop: [ALL]`, racine en lecture seule (écriture seulement dans des `emptyDir`), seccomp `RuntimeDefault`, pas de token de ServiceAccount.
 - **NetworkPolicies** (`platform/networkpolicies/`) : `default-deny-all` en Ingress et Egress, plus DNS vers CoreDNS, plus un fichier par composant qui n'ouvre que ses flux (simulator/tracker → queue:61616, tracker → mongodb:27017, api-gateway → tracker:8080, web-app → api-gateway:8080, Gateway → web-app:8080).
-- **Secrets** : seulement des SealedSecrets dans Git, et la clé du contrôleur est hors dépôt (section 2 ci-dessus) ; gitleaks en hook pre-commit.
+- **Secrets** : seulement des SealedSecrets dans Git, clé du contrôleur hors dépôt (étape 4), gitleaks en hook pre-commit.
 - Preuves : [docs/preuves-namespace.md](docs/preuves-namespace.md), [docs/preuves-networkpolicies.md](docs/preuves-networkpolicies.md).
 
 ## Perte d'un nœud worker
@@ -179,7 +211,9 @@ Preuve : [docs/preuves-gitops.md](docs/preuves-gitops.md).
 | mongodb | **indisponible jusqu'au retour de son nœud**, toute l'API en erreur | PV `local-path` lié au nœud ; StatefulSet : jamais deux pods sur le même volume |
 
 - Stockage : `local-path`, celui de kind, gratuit ; les données survivent mais restent sur leur nœud.
-- Alternatives : replica set MongoDB (3× la RAM, keyfile, 3 PVC au-delà du quota) ou Longhorn (open-iscsi, ~1–2 Go de RAM) : hors budget sur un poste de 8 Go.
+- Alternatives : replica set MongoDB (3× la RAM, keyfile, 3 PVC au-delà du quota) ou Longhorn (open-iscsi, ~1–2 Go de RAM), hors budget sur un poste de 8 Go.
 - En production : replica set MongoDB et stockage répliqué. Preuves : [docs/preuves-haute-dispo.md](docs/preuves-haute-dispo.md).
 
 ## Preuves de fonctionnement
+
+Les captures et mesures du comportement réel du cluster sont dans [docs/preuves.md](docs/preuves.md).
