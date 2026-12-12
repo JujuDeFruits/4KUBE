@@ -141,6 +141,25 @@ unset TOKEN
 3. `git commit -am "feat(<composant>): passage en <tag>"` puis `git push`
 4. Argo CD détecte le commit sur `main` et synchronise : les pods sont remplacés (`kubectl rollout status deploy/fleetman-<composant> -n fleetman`).
 
+## Accès à l'application
+
+La Gateway (Traefik, namespace `traefik`) est l'unique point d'entrée
+applicatif : elle route `/` vers la web-app et `/api/` vers l'api-gateway.
+Son Service est en `type: NodePort` (les ports d'exposition sont auto-assignés
+par le cluster, plage 30000–32767 — le chart 43.2.0 ignore
+`service.spec.ports[].nodePort`).
+
+- Sur un cluster exposé à un LoadBalancer, joindre directement le NodePort.
+- Sur kind sous Docker Desktop (nœuds sur un sous-réseau Docker non routable
+  depuis l'hôte), un port-forward est nécessaire :
+
+```
+kubectl port-forward -n traefik svc/traefik 58080:80
+```
+
+puis ouvrir `http://127.0.0.1:58080/` dans le navigateur.
+Preuve : [docs/preuves-gitops.md](docs/preuves-gitops.md).
+
 ## Choix techniques
 
 ## Sécurité
