@@ -1,0 +1,16 @@
+# Valeurs minimales pour Argo CD (chart 10.20.9, app v3.6.6).
+# Seul le strict necessaire : la custom health est indispensable
+# aux sync-waves entre Applications dans un app-of-apps (sans elle, les
+# vagues ne patientent pas sur la sante de chaque Application).
+configs:
+  cm:
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {} hs.status = "Progressing" hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then hs.message = obj.status.health.message end
+      end
+      return hs
+# Optionnel, commente par defaut : exposer mieux l'UI en local.
+# server:
+#   insecure: true
