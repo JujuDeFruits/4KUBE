@@ -12,4 +12,4 @@ resources:
   - fleetman-mongodb.yaml
   - fleetman-api-gateway.yaml
   - fleetman-web-app.yaml
-  # - fleetman-web-app-from-gateway.yaml   # en attente du namespace Gateway
+  - fleetman-web-app-from-gateway.yaml
