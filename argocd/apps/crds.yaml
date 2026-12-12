@@ -1,0 +1,23 @@
+# CRDs Gateway API v1.7.0 (fichier standard-install.yaml, versionnees dans le
+# depot pour un "un apply deploie tout"). ServerSideApply pour ces grosses CRDs.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: crds
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JujuDeFruits/4KUBE.git
+    targetRevision: main
+    path: argocd/apps/crds
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

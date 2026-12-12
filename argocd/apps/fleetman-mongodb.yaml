@@ -1,0 +1,22 @@
+# Chart fleetman-mongodb (repo 4KUBE). Demande le Secret cree par le
+# SealedSecret (vague 2). Base des donnees des autres applications.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fleetman-mongodb
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JujuDeFruits/4KUBE.git
+    targetRevision: main
+    path: charts/fleetman-mongodb
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: fleetman
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

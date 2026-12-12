@@ -1,5 +1,5 @@
 # Entree de la web-app (8080) depuis les pods de l'implementation Gateway API.
-# EN ATTENTE : namespace (et label des pods proxy) a fournir par la Personne 4.
+# EN ATTENTE : namespace (et label des pods proxy) a fournir.
 # Remplacer <NS_GATEWAY>, puis ajouter ce fichier dans kustomization.yaml.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

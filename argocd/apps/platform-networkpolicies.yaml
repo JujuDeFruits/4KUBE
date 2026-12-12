@@ -1,0 +1,22 @@
+# NetworkPolicies fleetman (deny par defaut + allow-rules), vagues 6 :
+# appliquees apres toutes les applications pour ne pas geler leur demarrage.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-networkpolicies
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "6"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JujuDeFruits/4KUBE.git
+    targetRevision: main
+    path: platform/networkpolicies
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: fleetman
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,0 +1,28 @@
+# Application racine du motif app-of-apps.
+# Apres bootstrap d'Argo CD, un seul apply sur ce fichier deploie tout :
+# la racine cree les Applications enfants (argocd/apps/), chaque enfant
+# synchronise son propre contenu. Ordre pilote par les sync-waves posees
+# sur chaque Application enfant (la custom health fait attendre chaque vague
+# jusqu'a la sante de la precedente).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JujuDeFruits/4KUBE.git
+    targetRevision: main
+    path: argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

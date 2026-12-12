@@ -1,0 +1,22 @@
+# Gateway + HTTPRoute : dernieres (vague 6), apres toutes les applications.
+# La Gateway est l'unique point d'entree (Traefik en ClusterIP).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-gateway
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "6"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JujuDeFruits/4KUBE.git
+    targetRevision: main
+    path: platform/gateway
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: fleetman
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

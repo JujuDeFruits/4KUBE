@@ -1,4 +1,4 @@
-# Quota du namespace fleetman (valeurs provisoires, a affiner avec kubectl top au prompt 19).
+# Quota du namespace fleetman (valeurs provisoires, a affiner avec kubectl top).
 # Base : requests/limits des values.yaml, 9 pods (840m / 2304Mi demandes, 6,9 CPU / 4480Mi de limites),
 # + 1 pod de plus pendant un rolling update (maxSurge 1) pour tracker, api-gateway et web-app,
 # + environ 25 % de marge.

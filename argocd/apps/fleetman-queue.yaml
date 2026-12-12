@@ -1,0 +1,22 @@
+# Chart fleetman-queue (ActiveMQ). Depose avec MongoDB (vague 3), consommee
+# par le position-simulator et le position-tracker (vague 4).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fleetman-queue
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JujuDeFruits/4KUBE.git
+    targetRevision: main
+    path: charts/fleetman-queue
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: fleetman
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

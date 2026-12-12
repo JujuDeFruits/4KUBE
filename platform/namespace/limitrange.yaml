@@ -1,4 +1,4 @@
-# Bornes par conteneur dans fleetman (valeurs provisoires, a affiner au prompt 19).
+# Bornes par conteneur dans fleetman (valeurs provisoires, a affiner).
 # defaultRequest / default : appliques a tout conteneur qui n'en declarerait pas (nos charts en declarent
 # toujours, via la lib) ; indispensables avec un ResourceQuota sur requests/limits.
 # max : plafond d'un seul conteneur (le plus gros aujourd'hui : MongoDB, 1 CPU / 1Gi).

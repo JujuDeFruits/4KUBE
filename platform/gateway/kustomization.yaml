@@ -1,0 +1,8 @@
+# Gateway + HTTPRoute de la plateforme. Consommee par l'Application
+# platform-gateway (vague 6) comme ressource kustomize, comme
+# platform/namespace et platform/networkpolicies.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gateway.yaml
+  - httproute.yaml

@@ -1,0 +1,38 @@
+# Implementation de la Gateway API : chart Traefik, version figee 43.2.0.
+# Values alignees sur les tests : provider kubernetesGateway actif,
+# Gateway par defaut du chart desactivee (notre Gateway fleetman prend le relai),
+# Service en ClusterIP (la Gateway est l'unique point d'entree).
+# Requiert les CRDs Gateway API (vague 0).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://helm.traefik.io/traefik
+    chart: traefik
+    targetRevision: 43.2.0
+    helm:
+      values: |
+        providers:
+          kubernetesGateway:
+            enabled: true
+        gateway:
+          enabled: false
+        service:
+          spec:
+            type: ClusterIP
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: traefik
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

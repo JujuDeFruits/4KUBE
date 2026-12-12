@@ -1,0 +1,25 @@
+# metrics-server v0.9.1 (manifeste officiel via kustomize, versions figees).
+# Regle du projet : pas de chart Helm pour metrics-server.
+# --kubelet-insecure-tls reservee aux clusters de test (kind).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: metrics-server
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JujuDeFruits/4KUBE.git
+    targetRevision: main
+    path: platform/metrics-server
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

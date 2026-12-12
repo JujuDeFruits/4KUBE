@@ -17,7 +17,7 @@ image:
 replicaCount: 2
 
 # containerPorts : 8080 et non 80. En non-root, le port 80 est refuse ; NET_BIND_SERVICE ne marche pas non
-# plus pour un UID non-root (capacite jamais effective, teste au prompt 13). On change donc le port d'ecoute.
+# plus pour un UID non-root (capacite jamais effective). On change donc le port d'ecoute.
 containerPorts:
   http: 8080
 

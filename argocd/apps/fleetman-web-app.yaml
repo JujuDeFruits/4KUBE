@@ -1,0 +1,23 @@
+# Chart fleetman-web-app (front Angular servi par nginx). Vague 5 : nginx
+# resout son upstream fleetman-api-gateway au demarrage, donc apres la
+# vague 4 (api-gateway).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fleetman-web-app
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JujuDeFruits/4KUBE.git
+    targetRevision: main
+    path: charts/fleetman-web-app
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: fleetman
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
