@@ -12,8 +12,9 @@ kubeconfig*
 *secret*.yml
 !*sealedsecret*.yaml
 !*sealedsecret*.yml
-# Application Argo CD du controleur Sealed Secrets : NOM avec trait d'union, a versionner
-!argocd/apps/sealed-secrets.yaml
+# Manifests d'Application Argo CD (dossier apps) : JAMAIS ignores, meme si le
+# nom contient "secret" (ex: sealed-secrets.yaml, mongodb-secret.yaml)
+!argocd/apps/*.yaml
 
 # Cle privee du controleur Sealed Secrets : JAMAIS dans le depot (sauvegardee hors du depot).
 # Placees APRES les exceptions ci-dessus, sinon "sealedsecret-key.yaml" serait re-inclus.
