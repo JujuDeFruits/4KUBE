@@ -1,7 +1,7 @@
 # Implementation de la Gateway API : chart Traefik, version figee 43.2.0.
 # Values alignees sur les tests : provider kubernetesGateway actif,
 # Gateway par defaut du chart desactivee (notre Gateway fleetman prend le relai),
-# Service en ClusterIP (la Gateway est l'unique point d'entree).
+# Service expose en NodePort 30080/30443 : la Gateway est l'unique point d'entree applicatif.
 # Requiert les CRDs Gateway API (vague 0).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -25,7 +25,16 @@ spec:
           enabled: false
         service:
           spec:
-            type: ClusterIP
+            type: NodePort
+            ports:
+              - name: web
+                port: 80
+                targetPort: web
+                nodePort: 30080
+              - name: websecure
+                port: 443
+                targetPort: websecure
+                nodePort: 30443
   destination:
     server: https://kubernetes.default.svc
     namespace: traefik
