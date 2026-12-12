@@ -117,6 +117,23 @@ kubectl create secret generic fleetman-mongodb-credentials -n fleetman \
 unset MDP
 ```
 
+### 3. Secret de dépôt Argo CD (repo privé, lecture seule)
+
+- Créer un PAT GitHub **fine-grained** en lecture seule, restreint à ce dépôt : `Settings` → `Developer settings` → `Fine-grained personal access tokens` → `Generate new token`. `Repository access` : *Only select repositories* (celui du dépôt à lire). `Repository permissions` : `Contents` = **Read-only**, `Metadata` = **Read-only** uniquement. *Expiration* courte, puis copier le `github_pat_…`.
+- L'injecter dans Argo CD sans le stocker en clair :
+
+```bash
+read -rsp "GitHub token : " TOKEN; echo
+kubectl create secret generic argocd-repo-<NOM> -n argocd \
+  --from-literal=type=git \
+  --from-literal=url=https://github.com/<ORG>/<REPO>.git \
+  --from-literal=username=<UTILISATEUR> --from-literal=password="$TOKEN"
+kubectl label secret argocd-repo-<NOM> -n argocd argocd.argoproj.io/secret-type=repository
+unset TOKEN
+```
+
+- Contrôle : `argocd --core repo list` affiche le dépôt en **`Successful`**.
+
 ## Modifier l'application
 
 1. Changer `image.tag` dans `charts/fleetman-<composant>/values.yaml`, et `appVersion` dans son `Chart.yaml` (même valeur).
