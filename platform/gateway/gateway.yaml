@@ -1,0 +1,25 @@
+# Gateway API : point d'entree HTTP unique de fleetman.
+# La GatewayClass est fournie par le chart Traefik (classe "traefik", ACCEPTED)
+# ; on ne la redefine pas. Le chart est deploye avec gateway.enabled: false pour
+# que cette Gateway soit la seule du cluster (pas de conflit de port 80).
+# Hostname volontairement non fige (wildcard) : le routing repond a tout Host,
+# ce qui rend la preuve par kubectl port-forward + navigateur directe (localhost).
+# Port 8000 : c'est le port INTERNE de l'entryPoint "web" de Traefik (expose en
+# 80 par le Service). Traefik fait correspondre le port du listener a celui de
+# l'entryPoint ; avec 80, le listener reste Invalid (ListenersNotValid).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: fleetman-gateway
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 8000
+      allowedRoutes:
+        namespaces:
+          from: Same

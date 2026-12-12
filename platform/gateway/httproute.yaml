@@ -1,0 +1,18 @@
+# HTTPRoute qui expose fleetman-web-app (Service ClusterIP, port 8080) via la
+# Gateway fleetman-gateway. Gateway, route et Service sont dans le meme
+# namespace (fleetman) : pas de cross-namespace a autoriser (allowedRoutes Same).
+# absent hostnames : wildcard, identique a la Gateway (voir gateway.yaml).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleetman-web-app
+  namespace: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+spec:
+  parentRefs:
+    - name: fleetman-gateway
+  rules:
+    - backendRefs:
+        - name: fleetman-web-app
+          port: 8080
