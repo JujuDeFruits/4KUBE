@@ -1,7 +1,9 @@
 # Implementation de la Gateway API : chart Traefik, version figee 43.2.0.
 # Values alignees sur les tests : provider kubernetesGateway actif,
 # Gateway par defaut du chart desactivee (notre Gateway fleetman prend le relai),
-# Service expose en NodePort 30080/30443 : la Gateway est l'unique point d'entree applicatif.
+# Service expose en NodePort : la Gateway est l'unique point d'entree applicatif.
+# NB : le chart Traefik 43.2.0 ne rend pas service.spec.ports[].nodePort ;
+# les ports d'exposition sont donc auto-assignes par le cluster (plage 30000-32767).
 # Requiert les CRDs Gateway API (vague 0).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -30,11 +32,9 @@ spec:
               - name: web
                 port: 80
                 targetPort: web
-                nodePort: 30080
               - name: websecure
                 port: 443
                 targetPort: websecure
-                nodePort: 30443
   destination:
     server: https://kubernetes.default.svc
     namespace: traefik
