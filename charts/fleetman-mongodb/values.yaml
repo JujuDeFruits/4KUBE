@@ -73,12 +73,14 @@ persistence:
     - ReadWriteOnce
 
 # resources : 256 Mo de cache WiredTiger + connexions + mongosh des probes ; a ajuster avec kubectl top
+# limits.cpu 2 : mongod sature 1 coeur par rafales (ecritures simu + checkpoints) ; a 1 coeur le
+# CFS throttling etendait la latence du ping sondes > 10 s -> crash-loop (mesure : ~315 s de throttle)
 resources:
   requests:
     cpu: 250m
     memory: 512Mi
   limits:
-    cpu: "1"
+    cpu: "2"
     memory: 1Gi
 
 # Probes : "ping" ne demande pas d'authentification (aucun mot de passe dans la commande).
@@ -88,21 +90,21 @@ startupProbe:
   exec:
     command: ["mongosh", "--quiet", "--norc", "--eval", "db.adminCommand('ping')"]
   periodSeconds: 10
-  timeoutSeconds: 10
+  timeoutSeconds: 20
   failureThreshold: 30
 # readinessProbe : le pod recoit des connexions seulement si mongod repond
 readinessProbe:
   exec:
     command: ["mongosh", "--quiet", "--norc", "--eval", "db.adminCommand('ping')"]
   periodSeconds: 10
-  timeoutSeconds: 10
+  timeoutSeconds: 20
   failureThreshold: 3
 # livenessProbe : redemarre le conteneur si mongod ne repond plus pendant 1 min
 livenessProbe:
   exec:
     command: ["mongosh", "--quiet", "--norc", "--eval", "db.adminCommand('ping')"]
   periodSeconds: 20
-  timeoutSeconds: 10
+  timeoutSeconds: 20
   failureThreshold: 3
 
 # nodeSelector : vide sur notre cluster 100 % amd64. A remplir seulement sur un cluster mixte amd64/arm64
