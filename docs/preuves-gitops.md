@@ -116,3 +116,78 @@ le test ci-dessus passe en 200. Netpol vérifié :
 ```
 ingress-from=traefik  port=8080
 ```
+
+## 6. Cycle GitOps : commit, self-heal, prune, restauration (étape 41)
+
+Démonstration du bouclage GitOps complet sur la web-app, apps avec sync
+automatisé (`automated: prune: true, selfHeal: true` sur `root` et
+`fleetman-web-app`), aucune intervention manuelle sur Argo CD entre les étapes.
+
+### 6.1 Un commit déploie un changement (2 → 3 réplicas)
+
+Commit ajoutant `replicaCount: 3` dans `charts/fleetman-web-app/values.yaml`
+(+ une ConfigMap temporaire `fleetman-web-app-proof` pour la preuve de prune).
+Après push et sync automatique : 3 réplicas servis, nouvelle révision inscrite.
+
+```
+# avant : b295b7f, 2/2
+# après push du commit : 1d7aba9
+fleetman-web-app   3/3     3            3
+fleetman-web-app-proof   1     43s      # nouvelle CM déployée par le commit
+```
+
+Historique de sync d'Argo CD (révisions, dans l'ordre) :
+`b295b7f → 1d7aba9` puis, plus loin, `de9c452 → 10aaa05`.
+
+### 6.2 Self-heal : une modification manuelle est annulée
+
+`kubectl scale deploy/fleetman-web-app --replicas=1 -n fleetman`, sans aucun
+commit. Argo CD (selfHeal) recrée les réplicas voulus en ~30 s : les pods
+étaient recréés (`ContainerCreating`) alors que le déploiement redevenait
+`3/3` à la révision inchangée.
+
+```
+# juste après le scale : ready 1, spec déjà revenu à 3 (replicas recréés)
+fleetman-web-app   1/3     3            1
+fleetman-web-app-f698c4f4d-gz6xn   1/1   Running   29m   # pod restant
+fleetman-web-app-f698c4f4d-g77rm   0/1   ContainerCreating  4s   # recréés
+fleetman-web-app-f698c4f4d-hkmgw   0/1   Running            4s
+
+# +30 s : état désiré restauré
+fleetman-web-app   3/3     3            3
+REV=1d7aba9 SYNC=Synced HEALTH=Healthy
+```
+
+### 6.3 Prune : une ressource sortie du dépôt est supprimée
+
+Commit retirant `charts/fleetman-web-app/templates/configmap-proof.yaml` de
+l'arborescence. Après sync : la ConfigMap est supprimée du cluster, le
+déploiement reste intact (seule la ressource retirée est prunée).
+
+```
+# avant (CM présente)
+fleetman-web-app-proof   1     3m44s
+# après sync sur de9c452
+configmaps "fleetman-web-app-proof" not found
+fleetman-web-app   3/3     3            3     # déploiement non affecté
+REV=de9c452 SYNC=Synced HEALTH=Healthy
+```
+
+### 6.4 Restauration des valeurs d'origine (3 → 2 réplicas)
+
+Commit ramenant `replicaCount: 2`. Après sync automatique, le cluster
+revient à l'état initial.
+
+```
+# après push : 10aaa05
+fleetman-web-app   2/2     2            2
+REV=10aaa05 SYNC=Synced HEALTH=Healthy
+```
+
+Captures (interface Argo CD) :
+
+- [`docs/img/gitops-apps.png`](img/gitops-apps.png) : toutes les Applications
+  en tuiles Synced/Healthy.
+- [`docs/img/gitops-history.png`](img/gitops-history.png) : onglet
+  *History and rollback* de `fleetman-web-app` montrant les 4 révisions
+  `b295b7f → 1d7aba9 → de9c452 → 10aaa05` du cycle.
