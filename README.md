@@ -7,9 +7,8 @@ Dépôt : https://github.com/JujuDeFruits/4KUBE
 ```mermaid
 flowchart LR
   Client["Navigateur"] --> Traefik["Traefik · Gateway API"]
-  Traefik -->|"/"| Web[fleetman-web-app]
-  Traefik -->|"/api"| Api[fleetman-api-gateway]
-  Web --> Api
+  Traefik --> Web[fleetman-web-app]
+  Web -->|"/api/"| Api[fleetman-api-gateway]
   Api --> Tracker[fleetman-position-tracker]
   Tracker <--> Mongo[(MongoDB · StatefulSet)]
   Sim[fleetman-position-simulator] --> Q[fleetman-queue · ActiveMQ]
@@ -23,8 +22,19 @@ flowchart LR
 ```
 
 - Fonctionnel : le simulateur publie les positions dans une queue (ActiveMQ), le tracker les stocke dans MongoDB et expose une API REST ; la web-app remonte la carte via l'api-gateway.
-- Entrée applicative unique : la **Gateway API** (Traefik) route `/` vers la web-app et `/api/` vers l'api-gateway, dans un namespace `fleetman` unique.
+- Entrée applicative unique : la **Gateway API** (Traefik) route tout le trafic vers la web-app ; son nginx relaie `/api/` vers l'api-gateway (Service ClusterIP, jamais exposé). Namespace `fleetman` unique.
 - Plateforme : **Argo CD en app-of-apps** (15 Applications) déploie `charts/` en GitOps avec auto-sync et self-heal.
+
+## Composants
+
+| Composant | Rôle | Port | Service (ClusterIP) |
+|---|---|---|---|
+| web-app | Front Angular (nginx non-root), relaie `/api/` vers l'api-gateway | 8080 | `fleetman-web-app:8080` (cible de l'HTTPRoute) |
+| api-gateway | API REST de la web-app, relaie vers le tracker | 8080 | `fleetman-api-gateway:8080` |
+| position-tracker | Consomme la queue, stocke dans MongoDB, API REST | 8080 | `fleetman-position-tracker:8080` |
+| queue | Broker ActiveMQ entre simulator et tracker | 61616 | `fleetman-queue:61616` |
+| position-simulator | Publie les positions des véhicules | aucun | aucun |
+| mongodb | Base des positions (StatefulSet) | 27017 | `fleetman-mongodb:27017` |
 
 ## Organisation du dépôt et des charts
 
@@ -58,12 +68,12 @@ Vérification de tous les charts :
 | Outil | Version testée | Installation |
 |---|---|---|
 | Docker (Engine) | 29.9.3 | https://docs.docker.com/get-docker/ |
-| kind | 0.33.0 | kind.sigs.k8s.io/docs/user/quick-start |
-| kubectl | 1.36.1 (±1 vs cluster 1.37) | kubernetes.io/docs/tasks/tools |
-| Helm | 4.3.2 | helm.sh/docs/intro/install |
-| git | 2.56.1 | git-scm.com/downloads |
-| gitleaks | 8.30.1 | github.com/gitleaks/gitleaks |
-| kubeseal | 0.41.2 (contrôleur : chart sealed-secrets 2.22.0) | github.com/bitnami-labs/sealed-secrets |
+| kind | 0.33.0 | https://kind.sigs.k8s.io/docs/user/quick-start/ |
+| kubectl | 1.36.1 (±1 vs cluster 1.37) | https://kubernetes.io/docs/tasks/tools/ |
+| Helm | 4.3.2 | https://helm.sh/docs/intro/install/ |
+| git | 2.56.1 | https://git-scm.com/downloads |
+| gitleaks | 8.30.1 | https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1 |
+| kubeseal | 0.41.2 (contrôleur : chart sealed-secrets 2.22.0) | https://github.com/bitnami-labs/sealed-secrets/releases/tag/v0.41.2 |
 
 - Architecture testée : **amd64** (tags 1.1.0). ARM64 : tags 1.0.1 (web-app 1.0.0) dans les `values.yaml`.
 - MongoDB exige **AVX** : `docker run --rm alpine:3.24.4 grep -o -w -m1 avx /proc/cpuinfo`
@@ -171,7 +181,7 @@ Ouvrez `http://127.0.0.1:58080/` (port-forward requis : sous Docker Desktop les 
 | Composant | Comportement mesuré | Justification |
 |---|---|---|
 | web-app, api-gateway, tracker | drain : 1 page + 1 appel perdus ; panne : ~50 s d'erreurs puis service par le réplica restant | 2 réplicas sur 2 nœuds (`topologySpread`), PDB `minAvailable: 1` |
-| queue, simulator | recréés ailleurs (drain ~15 s, panne ~1 min 30) ; messages en mémoire perdus | 1 réplica, tolérances d'éviction réduites à 30 s |
+| queue, simulator | recréés ailleurs (drain ~15 s, panne ~1 min 30) ; messages non consommés perdus (KahaDB en emptyDir) | 1 réplica, tolérances d'éviction réduites à 30 s |
 | mongodb | **indisponible jusqu'au retour de son nœud**, toute l'API en erreur | PV `local-path` lié au nœud, StatefulSet mono-vol |
 
 Stockage : `local-path` de kind, gratuit ; les données survivent mais restent sur leur nœud. Alternatives hors budget en 8 Go de RAM : replica set MongoDB ou Longhorn. En production : replica set + stockage répliqué.
