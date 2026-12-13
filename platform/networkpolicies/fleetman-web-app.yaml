@@ -1,5 +1,3 @@
-# web-app (nginx) : relaie /api/ vers l'api-gateway sur 8080.
-# L'entree depuis la Gateway API est dans fleetman-web-app-from-gateway.yaml (union des politiques).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

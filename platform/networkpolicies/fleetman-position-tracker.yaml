@@ -1,4 +1,3 @@
-# position-tracker : recoit l'api-gateway sur 8080 ; consomme la queue (61616) et ecrit dans MongoDB (27017).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

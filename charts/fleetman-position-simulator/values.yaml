@@ -1,34 +1,19 @@
-# fleetman-position-simulator : rejoue en boucle les trajets de tracks/ (un thread par vehicule)
-# et publie chaque position dans la file positionQueue de fleetman-queue.
-# Pas de Service : il n'ecoute aucun port (ni starter-web ni EXPOSE), c'est lui qui se connecte a la queue.
-# Securite : la lib impose le profil restricted (non-root UID 10001, racine en lecture seule, drop ALL...).
-
-# component : label app.kubernetes.io/component
 component: simulator
 
 image:
-  # image.repository : image Docker du simulateur
   repository: supinfo4kube/position-simulator
-  # image.tag : version figee amd64 (1.0.1 sur arm64)
   tag: "1.1.0"
-  # image.pullPolicy : IfNotPresent suffit avec un tag fige
   pullPolicy: IfNotPresent
 
-# replicaCount : 1. Deux simulateurs rejoueraient les MEMES vehicules (memes noms) a des endroits differents
-# du trajet : le tracker melangerait les deux flux, les vehicules feraient des allers-retours sur la carte.
-# Pas de risque pour la disponibilite : sans simulateur, l'appli reste en ligne, les vehicules s'arretent.
 replicaCount: 1
 
-# strategy : Recreate, pour ne jamais avoir 2 simulateurs en meme temps pendant une mise a jour
 strategy:
   type: Recreate
 
-# env : profil Spring de production et adresse de la queue dans le namespace fleetman
 env:
   SPRING_PROFILES_ACTIVE: production-microservice
   SPRING_ACTIVEMQ_BROKER_URL: tcp://fleetman-queue.fleetman.svc.cluster.local:61616
 
-# resources : ~110Mi mesures au repos, CPU quasi nul
 resources:
   requests:
     cpu: 50m
@@ -37,38 +22,26 @@ resources:
     cpu: 500m
     memory: 384Mi
 
-# readinessProbe : Ready seulement si une connexion TCP vers la queue est etablie (F0B0 = 61616 en hexa,
-# 01 = ESTABLISHED). Sans Service, elle ne coupe aucun trafic : elle rend l'etat visible (0/1 si queue injoignable).
 readinessProbe:
   exec:
     command: ["grep", "-q", ":F0B0 01 ", "/proc/net/tcp", "/proc/net/tcp6"]
   periodSeconds: 10
   failureThreshold: 3
-# livenessProbe : ne depend PAS de la queue (le simulateur se reconnecte seul toutes les 5 s, le redemarrer
-# n'apporterait rien). Minimum exige par la lib : la JVM (PID 1) n'est ni arretee (T) ni zombie (Z).
 livenessProbe:
   exec:
     command: ["grep", "-qE", "^State:\\s+[RSD]", "/proc/1/status"]
   periodSeconds: 30
   failureThreshold: 3
-# startupProbe : inutile, la JVM demarre en ~2 s et une readiness en echec au demarrage est sans consequence
 
-# writableDirs : /tmp pour la JVM (java.io.tmpdir), la racine etant en lecture seule
 writableDirs:
   - /tmp
 
-# nodeSelector : vide sur notre cluster 100 % amd64. A remplir seulement sur un cluster mixte amd64/arm64
-# (cf. sujet), avec l'architecture du tag choisi ; controle : kubectl get nodes -L kubernetes.io/arch
 nodeSelector: {}
 
-# evictionTolerationSeconds : delai avant de relancer le pod ailleurs si son noeud tombe (300 s par defaut)
 evictionTolerationSeconds: 30
 
-# topologySpread : inutile avec 1 replica
 topologySpread:
   enabled: false
 
-# podDisruptionBudget : desactive. Avec 1 replica, minAvailable: 1 bloquerait tout drain de noeud
-# (refuse par la lib) ; le simulateur est simplement recree sur un autre noeud.
 podDisruptionBudget:
   enabled: false

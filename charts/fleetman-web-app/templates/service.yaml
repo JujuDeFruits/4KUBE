@@ -1,2 +1,1 @@
-{{- /* Service fleetman-web-app : ClusterIP, seule cible de la Gateway API (aucun NodePort ni LoadBalancer) */}}
 {{ include "fleetman-lib.service" . }}

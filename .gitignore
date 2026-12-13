@@ -16,8 +16,6 @@ kubeconfig*
 # nom contient "secret" (ex: sealed-secrets.yaml, mongodb-secret.yaml)
 !argocd/apps/*.yaml
 
-# Cle privee du controleur Sealed Secrets : JAMAIS dans le depot (sauvegardee hors du depot).
-# Placees APRES les exceptions ci-dessus, sinon "sealedsecret-key.yaml" serait re-inclus.
 *sealed-secrets-key*
 *sealedsecrets-key*
 *sealedsecret*key*

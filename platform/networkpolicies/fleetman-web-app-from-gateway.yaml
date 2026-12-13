@@ -1,5 +1,3 @@
-# Entree de la web-app (8080) depuis les pods de l'implementation Gateway API.
-# La Gateway est portee par le chart Traefik deploye dans le namespace traefik.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

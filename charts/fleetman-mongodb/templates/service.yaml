@@ -1,2 +1,1 @@
-{{- /* Service ClusterIP fleetman-mongodb : joint par le position-tracker, et serviceName du StatefulSet */}}
 {{ include "fleetman-lib.service" . }}

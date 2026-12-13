@@ -1,4 +1,3 @@
-# api-gateway : recoit la web-app sur 8080 ; appelle le position-tracker sur 8080.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

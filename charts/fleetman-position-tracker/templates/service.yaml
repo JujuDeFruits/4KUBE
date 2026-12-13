@@ -1,2 +1,1 @@
-{{- /* Service fleetman-position-tracker : joint par l'api-gateway */}}
 {{ include "fleetman-lib.service" . }}

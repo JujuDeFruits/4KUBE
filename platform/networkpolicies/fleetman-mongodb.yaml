@@ -1,4 +1,3 @@
-# mongodb : recoit uniquement le position-tracker sur 27017. Aucune sortie (hors DNS).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

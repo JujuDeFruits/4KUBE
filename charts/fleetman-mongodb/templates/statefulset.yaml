@@ -1,2 +1,1 @@
-{{- /* StatefulSet fleetman-mongodb : 1 pod, volume persistant "data" monte sur /data/db */}}
 {{ include "fleetman-lib.statefulset" . }}

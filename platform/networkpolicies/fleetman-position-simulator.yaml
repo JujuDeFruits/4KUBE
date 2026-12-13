@@ -1,4 +1,3 @@
-# position-simulator : publie dans la queue (61616). Aucune entree (pas de Service).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -3,7 +3,7 @@ name: fleetman-mongodb
 description: Base MongoDB 8.0 (instance unique) ou le position-tracker stocke l'historique des positions
 type: application
 version: 0.1.0
-appVersion: "8.0.40"   # = image.tag de values.yaml (changer les deux ensemble)
+appVersion: "8.0.40"
 dependencies:
   - name: fleetman-lib
     version: 0.1.0

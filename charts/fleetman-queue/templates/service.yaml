@@ -1,2 +1,1 @@
-{{- /* Service fleetman-queue : joint par le position-simulator et le position-tracker */}}
 {{ include "fleetman-lib.service" . }}

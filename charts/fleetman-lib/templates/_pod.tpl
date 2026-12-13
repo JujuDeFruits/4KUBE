@@ -1,20 +1,3 @@
-{{/*
-Pod template commun au Deployment et au StatefulSet.
-Usage : include "fleetman-lib.podTemplate" (list . "Deployment")   (ou "StatefulSet")
-
-Securite conforme au profil "restricted" des Pod Security Standards, non modifiable
-par les values : non-root, seccomp RuntimeDefault, pas d'elevation de privileges,
-toutes les capacites retirees, racine en lecture seule, pas de token d'API.
-
-Pourquoi un runAsUser explicite : les images supinfo4kube n'ont pas d'instruction
-USER, elles tournent donc en root (UID 0). Avec runAsNonRoot: true et sans runAsUser,
-le kubelet refuse de demarrer le conteneur (CreateContainerConfigError :
-"container has runAsNonRoot and image will run as root"). D'ou un UID/GID numerique
-non nul, 10001 par defaut, surchargeable par podSecurityContext.runAsUser/runAsGroup.
-
-Seule exception possible : netBindService: true ajoute NET_BIND_SERVICE
-(la seule capacite admise par le profil restricted).
-*/}}
 {{- define "fleetman-lib.podTemplate" -}}
 {{- $kind := index . 1 -}}
 {{- with index . 0 -}}
@@ -70,8 +53,6 @@ spec:
     {{- end }}
   {{- end }}
   {{- if $ts.enabled }}
-  {{- /* ScheduleAnyway par defaut : repartit au mieux sans jamais laisser un pod Pending
-         (noeud en panne, noeud plein, pod de surge d'un rollout). */}}
   {{- $when := $ts.whenUnsatisfiable | default "ScheduleAnyway" }}
   {{- if not (has $when (list "ScheduleAnyway" "DoNotSchedule")) }}
   {{- fail (printf "topologySpread.whenUnsatisfiable : ScheduleAnyway ou DoNotSchedule, pas '%s'" $when) }}

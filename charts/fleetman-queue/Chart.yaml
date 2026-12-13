@@ -3,7 +3,7 @@ name: fleetman-queue
 description: Broker ActiveMQ 5.17.3 qui transporte les positions du simulateur vers le position-tracker
 type: application
 version: 0.1.0
-appVersion: "1.1.0"   # = image.tag de values.yaml (changer les deux ensemble)
+appVersion: "1.1.0"
 dependencies:
   - name: fleetman-lib
     version: 0.1.0

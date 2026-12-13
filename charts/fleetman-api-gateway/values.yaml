@@ -1,37 +1,23 @@
-# fleetman-api-gateway : API REST (Spring Boot 3.0.1) appelee par la web-app via le proxy nginx /api/.
-# Elle relaie /vehicles/ et /history/{nom} vers le position-tracker (client Feign).
-# Securite : la lib impose le profil restricted (non-root UID 10001, racine en lecture seule, drop ALL...).
-
-# component : label app.kubernetes.io/component
 component: api
 
 image:
-  # image.repository : image Docker de l'api-gateway
   repository: supinfo4kube/api-gateway
-  # image.tag : version figee amd64 (1.0.1 sur arm64)
   tag: "1.1.0"
-  # image.pullPolicy : IfNotPresent suffit avec un tag fige
   pullPolicy: IfNotPresent
 
-# replicaCount : 2, sans etat (chaque requete est relayee au tracker)
 replicaCount: 2
 
-# containerPorts : Tomcat embarque (port Spring par defaut)
 containerPorts:
   http: 8080
 
 service:
-  # service.ports : Service ClusterIP fleetman-api-gateway, joint par la web-app
   ports:
     http: 8080
 
-# env : profil Spring de production et adresse du tracker dans le namespace fleetman
-# (POSITION_TRACKER_URL surcharge la propriete position-tracker-url du profil)
 env:
   SPRING_PROFILES_ACTIVE: production-microservice
   POSITION_TRACKER_URL: http://fleetman-position-tracker.fleetman.svc.cluster.local:8080
 
-# resources : valeurs de depart, a ajuster avec kubectl top
 resources:
   requests:
     cpu: 100m
@@ -40,17 +26,12 @@ resources:
     cpu: "1"
     memory: 512Mi
 
-# Probes HTTP sur GET / : endpoint de test prevu par l'auteur ("Fleetman API Gateway at ..."), il repond
-# sans appeler le tracker. Une panne du tracker ne fait donc ni sortir la gateway du Service ni redemarrer
-# (elle renvoie deja une liste vide quand le tracker est injoignable).
-# startupProbe : jusqu'a 2 min avant que liveness et readiness commencent
 startupProbe:
   httpGet:
     path: /
     port: http
   periodSeconds: 5
   failureThreshold: 24
-# readinessProbe : la gateway recoit du trafic quand Tomcat et Spring MVC repondent
 readinessProbe:
   httpGet:
     path: /
@@ -58,7 +39,6 @@ readinessProbe:
   periodSeconds: 10
   timeoutSeconds: 3
   failureThreshold: 3
-# livenessProbe : redemarre le conteneur si la gateway ne repond plus
 livenessProbe:
   httpGet:
     path: /
@@ -67,25 +47,18 @@ livenessProbe:
   timeoutSeconds: 3
   failureThreshold: 3
 
-# writableDirs : /tmp pour Tomcat (tomcat.8080.*, sinon "Unable to create tempDir")
 writableDirs:
   - /tmp
 
-# nodeSelector : vide sur notre cluster 100 % amd64. A remplir seulement sur un cluster mixte amd64/arm64
-# (cf. sujet), avec l'architecture du tag choisi ; controle : kubectl get nodes -L kubernetes.io/arch
 nodeSelector: {}
 
-# evictionTolerationSeconds : delai avant de relancer le pod ailleurs si son noeud tombe (300 s par defaut)
 evictionTolerationSeconds: 30
 
-# topologySpread : les 2 replicas sur 2 noeuds differents, de preference (ScheduleAnyway) :
-# jamais de pod Pending si un worker tombe ou pendant un rollout (maxSurge 1)
 topologySpread:
   enabled: true
   maxSkew: 1
   whenUnsatisfiable: ScheduleAnyway
 
-# podDisruptionBudget : garde au moins 1 gateway pendant un drain
 podDisruptionBudget:
   enabled: true
   minAvailable: 1
