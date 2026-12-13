@@ -105,7 +105,7 @@ Lors des premiers tests d'accès via la Gateway, Traefik renvoyait
 (ou 499 « Client Closed Request » si le client abandonnait avant). Cause
 racine : les **NetworkPolicies du namespace `fleetman` sont appliquées** sur
 ce cluster (kindnet les enforce), et `fleetman-web-app`
-(`policyTypes: [Ingress, Egress]`, `ingress: []`) refusait tout ingress — y
+(`policyTypes: [Ingress, Egress]`, `ingress: []`) refusait tout ingress, y
 compris depuis le namespace `traefik`.
 
 Correction : activation de la politique `fleetman-web-app-from-gateway`
