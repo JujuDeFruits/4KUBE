@@ -5,7 +5,7 @@ image:
   tag: "1.1.0"
   pullPolicy: IfNotPresent
 
-replicaCount: 2
+replicaCount: 3
 
 containerPorts:
   http: 8080
